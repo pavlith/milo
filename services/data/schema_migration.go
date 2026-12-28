@@ -76,6 +76,9 @@ func (s *Service) MigrateSchema(ctx context.Context, owner string, req dataapi.S
 		return out, err
 	}
 	err = s.recordTransaction(ctx, owner, req.CollectionID, func(tx *sql.Tx, previous CollectionSchema, table string) error {
+		if err := s.editableSchema(ctx, tx, owner, req.CollectionID); err != nil {
+			return err
+		}
 		if previous.Collection.Revision != req.Revision {
 			return ErrRevision
 		}

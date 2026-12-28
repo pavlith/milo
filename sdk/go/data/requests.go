@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	ReadMethod   = "data.store.read"
-	WriteMethod  = "data.store.write"
-	ConflictCode = -32004
+	ReadMethod       = "data.store.read"
+	WriteMethod      = "data.store.write"
+	SchemaPermission = "data.store.schema"
+	ConflictCode     = -32004
 )
 
 // Request never carries an owner. The host derives it from the activation.
@@ -19,6 +20,9 @@ type Request struct {
 }
 
 type Empty struct{}
+type NamespaceRequest struct {
+	Namespace string `json:"namespace"`
+}
 type PageRequest struct {
 	After string `json:"after,omitempty"`
 	Limit int    `json:"limit"`

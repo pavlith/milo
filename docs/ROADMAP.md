@@ -4,7 +4,7 @@
 
 ## Active work
 
-- [DS02 — Centralized Core Data Architecture](stages/desktop/data.md#ds02--centralized-core-data-architecture) brings Knowledge, Agent account metadata and Audio models under Data. The host manages native schemas, dynamic collections and scoped backups. DS03 covers plugin schema registration, namespaces and permissions. DS04 covers Pages, Contacts, Projects and Calendar. DS05 covers Drive, Mail and large files. DS06–DS09 cover cross-plugin relations, full Milo backup, device sync and Data Explorer.
+- [DS02 — Centralized Core Data Architecture](stages/desktop/data.md#ds02--centralized-core-data-architecture) brings Knowledge, Agent account metadata and Audio models under Data. The host manages native schemas, dynamic collections and scoped backups. [DS03](stages/desktop/data.md#ds03--plugin-data-sdk-and-schema-registration) adds plugin schema registration, namespaces and permissions. DS04 covers Pages, Contacts, Projects and Calendar. DS05 covers Drive, Mail and large files. DS06–DS09 cover cross-plugin relations, full Milo backup, device sync and Data Explorer.
 
 - IDE16–IDE25 consolidated Milo Desktop and standalone Workbench onto shared shell, contribution, editor, command, appearance and layout implementations. Linux verification, 97 IDE unit tests, 16 Chromium scenarios and isolated package acceptance passed. Interactive native and provider acceptance remain pending. [IDE25 handoff](stages/desktop/ide.md#current-handoff--ide25-consolidation-and-release-hardening)
 

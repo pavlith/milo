@@ -18,6 +18,7 @@
         "data.query",
         "data.store.read",
         "data.store.write",
+        "data.store.schema",
         "search.register",
         "integration.provide",
         "integration.call",

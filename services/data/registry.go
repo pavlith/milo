@@ -159,6 +159,9 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 	}
 	var out CollectionSchema
 	err = s.transaction(ctx, func(tx *sql.Tx) error {
+		if err := s.editableSchema(ctx, tx, owner, id); err != nil {
+			return err
+		}
 		previous, err := schemaInTx(ctx, tx, owner, id)
 		if err != nil {
 			return err

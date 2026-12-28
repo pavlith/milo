@@ -158,6 +158,21 @@ export interface IndexSpec {
     kind: "normal" | "unique" | "fts";
     fields: string[];
 }
+export interface DataSchemaDeclaration {
+    namespace: string;
+    version: number;
+    name: string;
+    fields: Field[];
+    indexes?: IndexSpec[];
+}
+
+export interface DataSchemaRegistration {
+    namespace: string;
+    version: number;
+    collectionId: string;
+    revision: number;
+}
+
 export interface IndexCatalog {
     schemaRevision: number;
     indexes: IndexSpec[];
@@ -255,6 +270,8 @@ export interface PackageSummary {
 
 export function createDataStore(call: DataStoreCall) {
     return {
+        resolveSchema: (namespace: string, signal?: AbortSignal) =>
+            call<DataSchemaRegistration>("data.store.read", { operation: "schema.resolve", input: { namespace } }, signal),
         exportPackage: (ids: string[], signal?: AbortSignal) =>
             call<string>("data.store.read", { operation: "package.export", input: { ids } }, signal),
         importPackage: (payload: string, preview: boolean, signal?: AbortSignal) =>

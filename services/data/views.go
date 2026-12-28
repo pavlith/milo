@@ -148,6 +148,9 @@ func (s *Service) ReplaceViews(ctx context.Context, owner, cid string, revision 
 	}
 	var out ViewCatalog
 	err := s.recordTransaction(ctx, owner, cid, func(tx *sql.Tx, schema CollectionSchema, _ string) error {
+		if err := s.editableSchema(ctx, tx, owner, cid); err != nil {
+			return err
+		}
 		if schema.Collection.Revision != revision {
 			return ErrRevision
 		}

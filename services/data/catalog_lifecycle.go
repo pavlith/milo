@@ -89,6 +89,9 @@ func (s *Service) UpdateCollection(ctx context.Context, owner, id string, revisi
 	}
 	var out Collection
 	err := s.recordTransaction(ctx, owner, id, func(tx *sql.Tx, schema CollectionSchema, _ string) error {
+		if err := s.editableSchema(ctx, tx, owner, id); err != nil {
+			return err
+		}
 		if schema.Collection.Revision != revision {
 			return ErrRevision
 		}
@@ -157,6 +160,9 @@ func (s *Service) DeleteCollection(ctx context.Context, owner, cid string, revis
 		return ErrInvalid
 	}
 	return s.recordTransaction(ctx, owner, cid, func(tx *sql.Tx, schema CollectionSchema, table string) error {
+		if err := s.editableSchema(ctx, tx, owner, cid); err != nil {
+			return err
+		}
 		if schema.Collection.Revision != revision {
 			return ErrRevision
 		}

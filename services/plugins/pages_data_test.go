@@ -41,7 +41,7 @@ func TestPagesDataMigrationAndRestart(t *testing.T) {
 	check(manager.Start(ctx))
 	defer manager.Shutdown(context.Background())
 	host := &Host{services: Services{Data: store}}
-	a := &session{Activation: Activation{Manifest: protocol.Manifest{ID: pages.ID, Permissions: []string{dataapi.ReadMethod, dataapi.WriteMethod}}}, ctx: ctx}
+	a := &session{Activation: Activation{Manifest: protocol.Manifest{ID: pages.ID, Permissions: []string{dataapi.ReadMethod, dataapi.WriteMethod, dataapi.SchemaPermission}}}, ctx: ctx}
 	a.active.Store(true)
 	client := milo.NewClient(func(ctx context.Context, method string, params, result any) error {
 		wire, err := json.Marshal(params)

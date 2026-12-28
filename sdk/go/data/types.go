@@ -5,6 +5,7 @@ package data
 import (
 	"encoding/json"
 
+	"github.com/pavlith/milo/sdk/go/data/schema"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -36,24 +37,18 @@ type GroupPage struct {
 	Next  string  `json:"next,omitempty"`
 }
 
-type FieldKind string
+type FieldKind = schema.FieldKind
+type FieldConfig = schema.FieldConfig
+type Field = schema.Field
+type Declaration = schema.Declaration
 
-type FieldConfig struct {
-	OptionLabels  map[string]string `json:"optionLabels,omitempty"`
-	Currency      string            `json:"currency,omitempty"`
-	Precision     int               `json:"precision,omitempty"`
-	AllowedOwners []string          `json:"allowedOwners,omitempty"`
-	AllowedTypes  []string          `json:"allowedTypes,omitempty"`
-	Default       json.RawMessage   `json:"default,omitempty"`
-}
-
-type Field struct {
-	Config   FieldConfig `json:"config,omitempty"`
-	ID       string      `json:"id"`
-	Name     string      `json:"name"`
-	Kind     FieldKind   `json:"kind"`
-	Required bool        `json:"required"`
-	Options  []string    `json:"options,omitempty"`
+// Registration identifies the current physical collection and its independent
+// optimistic revision. Version is the package's declared schema version.
+type Registration struct {
+	Namespace    string `json:"namespace"`
+	Version      int    `json:"version"`
+	CollectionID string `json:"collectionId"`
+	Revision     int64  `json:"revision"`
 }
 
 type CollectionSchema struct {
@@ -167,11 +162,7 @@ type QueryResult struct {
 	Total *int64 `json:"total,omitempty"`
 }
 
-type IndexSpec struct {
-	ID     string   `json:"id"`
-	Kind   string   `json:"kind"`
-	Fields []string `json:"fields"`
-}
+type IndexSpec = schema.IndexSpec
 
 type IndexCatalog struct {
 	SchemaRevision int64       `json:"schemaRevision"`

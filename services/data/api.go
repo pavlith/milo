@@ -241,6 +241,15 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 			return nil, ErrInvalid
 		}
 		value, err = s.CreateCollection(ctx, owner, req.ID, req.Name)
+	case "schema.resolve":
+		if method != dataapi.ReadMethod || owner == UserOwner {
+			return nil, ErrPermission
+		}
+		var req dataapi.NamespaceRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ResolvePluginSchema(ctx, owner, req.Namespace)
 	case "schema.get":
 		if method != dataapi.ReadMethod {
 			return nil, ErrPermission

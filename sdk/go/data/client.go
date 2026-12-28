@@ -55,6 +55,10 @@ func (c *Client) CreateCollection(ctx context.Context, req CreateRequest) (Colle
 	return request[Collection](ctx, c, WriteMethod, "collection.create", req)
 }
 
+func (c *Client) ResolveSchema(ctx context.Context, namespace string) (Registration, error) {
+	return request[Registration](ctx, c, ReadMethod, "schema.resolve", NamespaceRequest{Namespace: namespace})
+}
+
 func (c *Client) GetSchema(ctx context.Context, req CollectionRequest) (CollectionSchema, error) {
 	return request[CollectionSchema](ctx, c, ReadMethod, "schema.get", req)
 }

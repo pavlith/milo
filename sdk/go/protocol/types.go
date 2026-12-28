@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/pavlith/milo/sdk/go/data/schema"
 	"io"
 )
 
@@ -153,20 +154,21 @@ type EntryPoints struct {
 }
 
 type Manifest struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name"`
-	NameKey        string            `json:"nameKey,omitempty"`
-	Description    string            `json:"description,omitempty"`
-	DescriptionKey string            `json:"descriptionKey,omitempty"`
-	Localization   map[string]string `json:"localization,omitempty"`
-	Dictionaries   Dictionaries      `json:"-"`
-	Version        string            `json:"version"`
-	APIVersion     string            `json:"apiVersion"`
-	Entrypoints    EntryPoints       `json:"entrypoints"`
-	Permissions    []string          `json:"permissions"`
-	Contributes    Contributions     `json:"contributes"`
-	Capabilities   *Capabilities     `json:"capabilities,omitempty"`
-	FileSources    []FileSource      `json:"fileSources,omitempty"`
+	DataSchemas    []schema.Declaration `json:"dataSchemas,omitempty"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	NameKey        string               `json:"nameKey,omitempty"`
+	Description    string               `json:"description,omitempty"`
+	DescriptionKey string               `json:"descriptionKey,omitempty"`
+	Localization   map[string]string    `json:"localization,omitempty"`
+	Dictionaries   Dictionaries         `json:"-"`
+	Version        string               `json:"version"`
+	APIVersion     string               `json:"apiVersion"`
+	Entrypoints    EntryPoints          `json:"entrypoints"`
+	Permissions    []string             `json:"permissions"`
+	Contributes    Contributions        `json:"contributes"`
+	Capabilities   *Capabilities        `json:"capabilities,omitempty"`
+	FileSources    []FileSource         `json:"fileSources,omitempty"`
 }
 
 const (

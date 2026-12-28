@@ -224,6 +224,9 @@ func (s *Service) ReplaceIndexes(ctx context.Context, owner, id string, revision
 	}
 	var out IndexCatalog
 	err := s.recordTransaction(ctx, owner, id, func(tx *sql.Tx, schema CollectionSchema, _ string) error {
+		if err := s.editableSchema(ctx, tx, owner, id); err != nil {
+			return err
+		}
 		if schema.Collection.Revision != revision {
 			return ErrRevision
 		}

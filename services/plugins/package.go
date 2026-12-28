@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
+	"github.com/pavlith/milo/services/data"
 )
 
 const (
@@ -27,7 +29,7 @@ const (
 var (
 	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
-	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", "data.store.read", "data.store.write", fileSaveGrant, browserOpenGrant, linkMetadataGrant, integrationCall, integrationProvide}
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", dataapi.ReadMethod, dataapi.WriteMethod, dataapi.SchemaPermission, fileSaveGrant, browserOpenGrant, linkMetadataGrant, integrationCall, integrationProvide}
 )
 
 func owns(owner, id string) bool {
@@ -158,6 +160,14 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		grants[grant] = true
 	}
 
+	if len(m.DataSchemas) > 0 {
+		if !grants[dataapi.SchemaPermission] || !grants[dataapi.ReadMethod] {
+			return errors.New("dataSchemas requires data.store.schema and data.store.read")
+		}
+		if err := data.ValidatePluginSchemas(m.DataSchemas); err != nil {
+			return fmt.Errorf("invalid dataSchemas: %w", err)
+		}
+	}
 	if grants["data.query"] && !backend {
 		return errors.New("data.query requires a backend")
 	}

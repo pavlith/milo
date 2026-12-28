@@ -32,14 +32,14 @@ const (
 )
 
 type Services struct {
-	Actions  *action.Service
-	Search   *search.Service
-	Logger   *logger.Service
-	Notify   *notify.Service
-	Settings *settings.Service
-	Tasks    *task.Service
+	Actions   *action.Service
+	Search    *search.Service
+	Logger    *logger.Service
+	Notify    *notify.Service
+	Settings  *settings.Service
+	Tasks     *task.Service
 	Knowledge *knowledge.Service
-	Data *data.Service
+	Data      *data.Service
 }
 
 type Package struct {
@@ -372,6 +372,22 @@ func (h *Host) commit(ctx context.Context, id, token string) error {
 		h.finishLocked(a, "Registration failed: "+err.Error())
 		h.publish()
 		return err
+	}
+	if len(a.Manifest.DataSchemas) > 0 {
+		if h.services.Data == nil {
+			h.finishLocked(a, "Registration failed: "+data.ErrUnavailable.Error())
+			h.publish()
+			return data.ErrUnavailable
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(a.ctx, cancel)
+		defer stop()
+		if err := h.services.Data.RegisterPluginSchemas(ctx, a.Manifest.ID, a.Manifest.DataSchemas); err != nil {
+			h.finishLocked(a, "Registration failed: "+err.Error())
+			h.publish()
+			return err
+		}
 	}
 	// The activate callback may use its granted host APIs. A failed callback
 	// immediately invalidates the session and releases both native catalogs.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -40,6 +41,20 @@ func (h *Host) storeCall(ctx context.Context, a *session, method string, params 
 	var wire dataapi.Request
 	if len(params) > protocol.MaxDataRequest || protocol.Decode(params, &wire) != nil || !protocol.ValidObject(wire.Input) {
 		return nil, invalid()
+	}
+	switch wire.Operation {
+	case "collection.create", "collection.update", "collection.delete", "group.create", "group.rename", "group.delete", "schema.replace", "schema.migrate", "indexes.replace", "computed.replace", "views.replace", "package.import":
+		if !a.grant(dataapi.SchemaPermission) {
+			return nil, denied()
+		}
+	case "schema.resolve":
+		var req dataapi.NamespaceRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, invalid()
+		}
+		if !slices.ContainsFunc(a.Manifest.DataSchemas, func(d dataapi.Declaration) bool { return d.Namespace == req.Namespace }) {
+			return nil, unavailable()
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

@@ -446,3 +446,23 @@ checks, Workbench tests, desktop integration, all six first-party plugin
 packages and binding drift checks. The host race tests passed for Data,
 Agent, Graph, Audio, Desktop and the plugin host. Interactive acceptance
 with a live account and a large profile remains open.
+
+## DS03 — Plugin Data SDK and schema registration
+
+The Data catalog adds `data_plugin_schemas` at version 18. It binds a
+package owner and local namespace to a stable collection ID, declaration
+version and fingerprint. The owner-scoped foreign key protects registered
+collections. The same transaction applies the existing field and index
+operations and emits the existing Data invalidation on commit.
+
+The host validates the declaration at install and registers it before
+activation. Go and TypeScript resolve active namespaces through
+`schema.resolve`. The new `data.store.schema` grant controls registration
+and runtime schema operations. Pages declares the grant for its existing
+bridge. Its database and current synchronization code remain in place.
+[Plugin Data schemas](../../PLUGINS.md#plugin-data-schemas)
+
+Linux verification passed with `task linux:verify` including the SDKs,
+Workbench, desktop integration, all six plugin packages and binding drift.
+Targeted race tests passed for registration, activation, permission checks
+and Pages restart. DS04 covers migration of first-party domain stores.

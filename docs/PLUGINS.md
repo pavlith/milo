@@ -131,6 +131,9 @@ The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one 
 | `settings.theme` | Read Milo's theme preference. |
 | `task.run` | Start a cancellable Go task handled by the plugin backend. API v1 reports indeterminate progress. |
 | `data.query` | Read structured JSON data from an owned backend handler. UI only, with 16 KiB requests and 64 KiB results. |
+| `data.store.read` | Read the plugin's Data collections and resolve its declared namespaces. |
+| `data.store.write` | Mutate records and preview record batches in the plugin's collections. |
+| `data.store.schema` | Register manifest schemas on activation. Together with write access, manage dynamic collections, groups, fields, indexes, views, computed values and imports. |
 | `integration.provide` | Publish manifest-declared capability operations through owned backend handlers. |
 | `integration.call` | Find and call only the capability versions and operations listed in the consumer manifest. |
 | `file.save` | Export a bounded stream from a declared file source to a user-selected Linux destination. |
@@ -152,6 +155,63 @@ Marketplace distribution, archive packaging, remote installs, automatic updates,
 ### Owner-scoped data queries
 
 A package with a backend may opt into `data.query`. UI calls use `bridge.query<T>(id, input, signal?)` with a JSON object and an operation ID starting with the plugin ID and a dot. The host checks the active session, permission, owner prefix and request size; only registered SDK `Handler.Data` handlers can respond. The same contract applies to Linux JSON-RPC (`data/query`) and trusted bundled calls. A query is read-only by convention (trusted backend code enforces domain semantics). Responses are limited to 64 KiB of JSON and errors are sanitized by the host. Calls have the Workbench deadline and are cancelled on session teardown. An optional abort signal cancels the caller's wait and asks supported hosts to cancel the backend request. Large messages need a paginated or chunked operation rather than a larger wire frame. The existing API version stays at 1; older hosts do not implement this optional grant.
+
+### Plugin Data schemas
+
+Use `dataSchemas` in the package manifest to declare collections. This
+fragment creates a private collection with a unique title index.
+
+```json
+{
+  "permissions": ["data.store.read", "data.store.write", "data.store.schema"],
+  "dataSchemas": [{
+    "namespace": "notes",
+    "version": 1,
+    "name": "Notes",
+    "fields": [{
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "Title",
+      "kind": "text",
+      "required": true
+    }],
+    "indexes": [{
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "kind": "unique",
+      "fields": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    }]
+  }]
+}
+```
+
+The host derives the owner from the active package. A namespace starts
+with a lowercase letter and contains up to 63 lowercase letters, digits,
+underscores or hyphens. Keep it stable. Two packages can declare `notes`
+independently. Field and index IDs use 32 lowercase hexadecimal characters.
+
+The host validates the manifest at installation and registers all its
+schemas in one transaction before the backend activate callback. A failed
+registration prevents activation and rolls back every declaration. A later
+backend failure releases the session while committed collections remain
+available for the next activation. Disabling or uninstalling a package
+retains its Data collections.
+
+Use `client.DataStore().ResolveSchema(ctx, "notes")` in Go or
+`await bridge.dataStore.resolveSchema("notes", signal)` in TypeScript.
+The result includes `namespace`, `version`, `collectionId` and `revision`.
+Use the returned revision for record operations. The declaration version
+tracks releases and the collection revision tracks optimistic concurrency.
+The SDK uses existing Data read/write calls with 16 KiB requests and
+64 KiB responses. A plugin needs read and schema grants for registration.
+Record writes require the write grant.
+
+Start at version 1 and increment by one for each schema change. Identical
+re-registration preserves IDs and revisions. The host rejects a changed
+declaration at the same version, downgrades, skipped versions and unsafe
+field changes. Keep stable field IDs across renames. Existing indexes must
+remain compatible with the new fields. Use manifest upgrades for declared
+collections. Runtime schema operations apply to dynamically created
+collections only. Removing a declaration retains its stored collection.
+
 
 The `@milo-platform/plugin-ui/workspace` entrypoint provides `OwnedTransport` and `ownedClient` for plugin views shared by desktop and trusted Android bundles. `ownedClient` prefixes operation IDs, sends bounded JSON action arguments and reports rejected actions as `BridgeError`. The host authorizes each operation against the active session and the package's declared capabilities.
 

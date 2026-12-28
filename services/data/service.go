@@ -16,7 +16,18 @@ import (
 
 const ID = "data"
 
-var catalogSchema = native.Schema{Owner: ID, Namespace: ID, Tables: []string{"data_collections", "data_fields", "data_changes", "data_record_tables", "data_resource_epoch"}, Baseline: schema, Initial: []string{registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration, resourceIndexMigration}}
+var catalogSchema = native.Schema{
+	Owner: ID, Namespace: ID,
+	Tables:   []string{"data_plugin_schemas", "data_collections", "data_fields", "data_changes", "data_record_tables", "data_resource_epoch"},
+	Baseline: schema,
+	Initial: []string{
+		registryMigration, storageMigration, fieldsMigration, indexMigration,
+		transactionMigration, relationMigration, computedMigration, activityMigration,
+		viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration,
+		expressionMigration, extendedFieldsMigration, resourceIndexMigration,
+	},
+	Migrations: []string{pluginSchemaMigration},
+}
 
 var (
 	ErrPermission     = errors.New("data operation denied")
@@ -33,15 +44,16 @@ var (
 )
 
 type Service struct {
-	registry  native.Registry
-	blobs     blob.Store
-	packageTx *sql.Tx // non-nil only inside packageTransaction
-	providers providerRegistry
-	dir       string
-	mu        sync.RWMutex
-	ctx       context.Context
-	db        *sql.DB
-	changed   func()
+	registering bool
+	registry    native.Registry
+	blobs       blob.Store
+	packageTx   *sql.Tx // non-nil only inside packageTransaction
+	providers   providerRegistry
+	dir         string
+	mu          sync.RWMutex
+	ctx         context.Context
+	db          *sql.DB
+	changed     func()
 }
 
 // New receives an absolute, host-owned data directory.
