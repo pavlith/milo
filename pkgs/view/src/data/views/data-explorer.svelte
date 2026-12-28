@@ -17,6 +17,7 @@
     import { fieldRegistry } from "../fields/registry";
     import RecordForm from "../record/record-form.svelte";
     import SchemaDesigner from "../schema/schema-designer.svelte";
+    import Transfer from "./transfer.svelte";
     import type { DataExplorerSession } from "../record/session";
     import type { FieldResources } from "../fields/types";
     let { client, collectionId, recordId, invalidation = 0, locale = "en", resources, session = {}, onCatalogChange, ondirty }: {
@@ -168,6 +169,9 @@
         {#key schema.collection.revision}<SchemaDesigner {schema} {locale} onmigrate={async request => { const result = await client.migrateSchema(request); if (result.applied) { designing = false; refresh(); onCatalogChange?.(); } return result; }} oncancel={() => designing = false} onsave={async fields => { await client.replaceSchema({ collectionId, revision: schema!.collection.revision, groupId: schema!.groupId, fields }); designing = false; refresh(); onCatalogChange?.(); }} />{/key}
     {:else if schema && settings}
         <section>
+            {#key schema.collection.id + ":" + schema.collection.revision}
+                <Transfer {schema} {client} {locale} rows={result?.items ?? []} disabled={busy || writing} changed={() => { refresh(); onCatalogChange?.(); }}/>
+            {/key}
             <h3>{labels.indexes}</h3>
             {#each indexes as index (index.id)}<div class="toolbar"><span>{index.kind}: {index.fields.map(id => schema?.fields.find(f => f.id === id)?.name ?? id).join(", ")}</span><Button variant="ghost" size="xs" disabled={writing} onclick={() => void write(() => client.replaceIndexes({ collectionId, revision: schema!.collection.revision, indexes: indexes.filter(i => i.id !== index.id) }))}>{labels.remove}</Button></div>{/each}
             <div class="toolbar"><Select bind:value={indexKind} aria-label={labels.indexes}><option value="normal">Normal</option><option value="unique">Unique</option><option value="fts">FTS5</option></Select>
