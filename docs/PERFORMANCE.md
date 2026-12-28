@@ -18,7 +18,7 @@ Plugin invalidation events still refresh immediately. When active or activating 
 
 ## Frontend update policy
 
-The editor workspace is serialized after a 250 ms quiet period and identical serialized snapshots are skipped. The latest manager state is flushed before approving native window shutdown, with pagehide and cleanup fallbacks. An abnormal process termination can lose changes still in the debounce window. PaneForge geometry persistence remains independent.
+The editor workspace is serialized after a 250 ms quiet period and identical serialized snapshots are skipped. The latest manager state is flushed before approving native window shutdown, with pagehide and cleanup fallbacks. An abnormal process termination can lose changes still in the debounce window. LayoutRuntime persists shell geometry separately from editor workspace snapshots.
 
 Output uses a visibility-scoped subscription, reloading the bounded Go snapshot when opened. This trades an additional snapshot on reopening for zero frontend log processing while hidden. Record search text is cached by record identity. Search coalesces immediately settled provider publications without delaying slow providers beyond the existing asynchronous work; stale requests cannot publish queued updates. The current 300-record logger limit does not justify virtualization without further evidence.
 

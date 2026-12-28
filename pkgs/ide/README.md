@@ -47,8 +47,10 @@ For contribution-based applications, import canonical components from
 `@pavlith/ide/shell` and create an independent graph with
 `createWorkbenchRuntime` from `@pavlith/ide/runtime`. Provide actions and
 WorkbenchPresentation (translation, preferences and an instance root). Compose
-WorkbenchShell with Header, activity/status snippets and ContributionLayout;
-file-oriented Workbench is an adapter to those same components. Native controls,
+WorkbenchShell with Header, activity/status snippets and ContributionLayout.
+File-oriented Workbench uses the shared shell, sidebar parts and layout renderer
+with file-specific adapters. Both hosts render activities, views, panels and
+status items registered directly on their runtime contribution registry. Native controls,
 services, editor registrations and permissions remain host responsibilities.
 `@pavlith/ide/layout/runtime` exports LayoutRuntime, LayoutMode and LayoutPreset.
 

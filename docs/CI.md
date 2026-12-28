@@ -15,6 +15,7 @@ Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/set
 | Check | Quick | Full |
 | --- | --- | --- |
 | Linux host, frontend, SDK tests/checks and binding drift | Yes | Yes |
+| IDE checks, unit tests, standalone build, isolated tarball smoke and Chromium scenarios | Yes | Yes |
 | Linux production build, DEB and tar.gz | Yes | Yes |
 | Package extraction, checksum, metadata, icon/desktop checks and isolated portable install | Yes | Yes |
 | Host and SDK race tests | No | Yes |

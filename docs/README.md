@@ -6,7 +6,7 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [Desktop Audio](stages/desktop/audio.md) — settings, voice conversations, local models and verification.
 - [Vision](VISION.md) defines the product, terminology and MVP scope.
 - [Architecture](ARCHITECTURE.md) describes the current runtime and the target boundaries between Go, Wails and Svelte.
-- [Workbench](WORKBENCH.md) describes the seven regions, the editor lifecycle, groups and UI contributions.
+- [Workbench](WORKBENCH.md) describes the seven regions, the editor lifecycle, groups and UI contributions. [IDE consolidation](stages/desktop/ide.md#current-handoff--ide25-consolidation-and-release-hardening) records the current desktop and standalone acceptance.
 - [Modules](MODULES.md) documents the implemented APIs and the remaining Core MVP module contracts.
 - [Plugins](PLUGINS.md) documents the SDK, lifecycle, trust boundary and local package format.
 - [Shared packages](PACKAGES.md) describes the canonical UI, theme, view and Workbench entrypoints and the first-party plugin layout.

@@ -4,7 +4,7 @@
 
 ## Active work
 
-- IDE16–IDE24 consolidate the native and standalone Workbench onto shared shell/editor/command/appearance presentation and the existing logical layout renderer. Desktop consumers use canonical IDE runtime APIs; frozen mobile adapters remain. Linux verification, native rebuild, 90 IDE unit tests, 15 browser scenarios and independent-package acceptance passed. Interactive native/provider acceptance remains separate. [Universal Workbench](stages/desktop/ide.md)
+- IDE16–IDE25 consolidated Milo Desktop and standalone Workbench onto shared shell, contribution, editor, command, appearance and layout implementations. Linux verification, 97 IDE unit tests, 16 Chromium scenarios and isolated package acceptance passed. Interactive native and provider acceptance remain pending. [IDE25 handoff](stages/desktop/ide.md#current-handoff--ide25-consolidation-and-release-hardening)
 
 - AR01 reorganizes the repository into Go services and TypeScript workspace packages while preserving plugin contracts and native host behavior. The inventory and migration design are recorded; relocation and verification are pending. [Repository architecture migration](stages/desktop/repository-architecture.md)
 
