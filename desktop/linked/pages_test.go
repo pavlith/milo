@@ -13,7 +13,9 @@ import (
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/core/lifecycle"
 	pages "github.com/pavlith/milo/plugins/pages/backend"
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
 	"github.com/pavlith/milo/services/data"
 	"github.com/pavlith/milo/services/graph"
@@ -179,7 +181,59 @@ func TestPagesManifestAndActivation(t *testing.T) {
 	request, err := json.Marshal(pages.CollectionSaveRequest{Ref: pages.Ref{ID: id}, Title: "Notes"})
 	check(err)
 	check(modules.Actions.Invoke(ctx, action.Reference{ID: pages.ID + ".collection-save", Args: map[string]string{"p0": string(request)}}, pages.ID, nil))
+	pageRef := protocol.ResourceRef{Owner: pages.ID, Type: "collection", ID: id}
+	query := dataapi.ProviderQuery{IDs: []string{pages.ID + "/collection"}, Query: "Notes", Limit: 5}
+	found, err := modules.Data.SearchProviders(ctx, data.UserOwner, query)
+	check(err)
+	if len(found.Items) != 1 || found.Items[0].Ref != pageRef {
+		t.Fatal(found)
+	}
+	if _, err := modules.Data.SearchProviders(ctx, pages.ID, query); !errors.Is(err, data.ErrPermission) {
+		t.Fatalf("cross-owner search: %v", err)
+	}
+
+	cid, rid, fid := strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32)
+	_, err = modules.Data.CreateCollection(ctx, data.UserOwner, cid, "Resources")
+	check(err)
+	_, err = modules.Data.ReplaceSchema(ctx, data.UserOwner, cid, 1, "", []data.Field{
+		{ID: fid, Name: "Pages collection", Kind: data.FieldReference},
+	})
+	check(err)
+	uri, err := json.Marshal(pageRef.URI())
+	check(err)
+	_, err = modules.Data.CreateRecord(ctx, data.UserOwner, cid, 2, rid, data.RecordValues{fid: uri})
+	check(err)
+	recordRef, err := data.RecordReference(cid, rid)
+	check(err)
+	q := protocol.ResourceNeighborQuery{Ref: recordRef, Direction: "outgoing", Kind: "references"}
+	neighbors, err := services.Knowledge.ResourceNeighbors(ctx, q, func(protocol.ResourceRef) bool { return true })
+	check(err)
+	if !neighbors.ValidFor(q) || len(neighbors.Items) != 1 || neighbors.Items[0].Relation.Target != pageRef {
+		t.Fatal(neighbors)
+	}
+	check(services.Knowledge.RefreshRelations(ctx, recordRef, func(protocol.ResourceRef) bool { return true }))
+	backlinks := protocol.ResourceNeighborQuery{Ref: pageRef, Direction: "incoming", Kind: "references"}
+	incoming, err := services.Knowledge.ResourceNeighbors(ctx, backlinks, func(protocol.ResourceRef) bool { return true })
+	check(err)
+	if !incoming.ValidFor(backlinks) || len(incoming.Items) != 1 || incoming.Items[0].Relation.Source != recordRef {
+		t.Fatal(incoming)
+	}
+	denied, err := services.Knowledge.ResourceNeighbors(ctx, q, func(ref protocol.ResourceRef) bool { return ref == recordRef })
+	check(err)
+	if len(denied.Items) != 0 {
+		t.Fatal(denied)
+	}
 	w.Deactivate(pages.ID, a.Session)
+	unavailable, err := modules.Data.SearchProviders(ctx, data.UserOwner, query)
+	check(err)
+	if len(unavailable.Items) != 0 || len(unavailable.Unavailable) != 1 || unavailable.Unavailable[0] != query.IDs[0] {
+		t.Fatal(unavailable)
+	}
+	links, err := modules.Data.ListRecordRelations(ctx, data.UserOwner, cid, rid, 0, 10)
+	check(err)
+	if len(links.Items) != 1 || links.Items[0].Target != pageRef {
+		t.Fatal(links)
+	}
 	a, err = w.Prepare(ctx, pages.ID)
 	check(err)
 	check(w.Commit(ctx, pages.ID, a.Session))

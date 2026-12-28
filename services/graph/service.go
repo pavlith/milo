@@ -47,7 +47,7 @@ type Service struct {
 }
 
 func New(catalog *data.Service) (*Service, error) {
-	repo, err := catalog.Register(native.Schema{Owner: ID, Namespace: "knowledge", Tables: []string{"resources", "relations", "search_documents", "search_fts", "index_checkpoints"}, Baseline: schema + relationSchema + searchSchema + indexingSchema})
+	repo, err := catalog.Register(native.Schema{Owner: ID, Namespace: "knowledge", Tables: []string{"resources", "relations", "search_documents", "search_fts", "index_checkpoints"}, Baseline: schema + relationSchema + searchSchema + indexingSchema, Migrations: []string{dataReferenceKindMigration}})
 	if err != nil {
 		return nil, err
 	}

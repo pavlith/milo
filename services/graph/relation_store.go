@@ -28,6 +28,14 @@ CREATE INDEX relations_source ON relations(source_owner,source_type,source_id,se
 CREATE INDEX relations_target ON relations(target_owner,target_type,target_id,seq);
 `
 
+// Data typed references use the same relation kind as Pages. Update only the
+// rebuildable projection. A canonical edge already present wins a collision.
+const dataReferenceKindMigration = `
+UPDATE OR IGNORE relations SET kind='references'
+ WHERE source_owner='milo.data' AND projected=1 AND kind='reference';
+DELETE FROM relations WHERE source_owner='milo.data' AND projected=1 AND kind='reference';
+`
+
 func relationArgs(r Relation) []any {
 	return []any{r.Source.Owner, r.Source.Type, r.Source.ID, r.Target.Owner, r.Target.Type, r.Target.ID, r.Kind}
 }

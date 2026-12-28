@@ -268,7 +268,7 @@ func (s *Service) KnowledgeEdges(ctx context.Context, req protocol.ResourceRelat
 			if err != nil {
 				return err
 			}
-			page.Edges = append(page.Edges, protocol.ResourceEdge{Target: target, Kind: "reference"})
+			page.Edges = append(page.Edges, protocol.ResourceEdge{Target: target, Kind: "references"})
 		}
 		if err := rows.Err(); err != nil {
 			return err
