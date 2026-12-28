@@ -76,6 +76,8 @@ export type PluginBridge = OwnedTransport & {
     setEvictionAllowed: (allowed: boolean) => void;
     /** Register a synchronous final state check before a hidden view is evicted. */
     onPrepareEviction: (guard: () => boolean) => () => void;
+    /** Hold eviction while an operation is pending. Release is idempotent. */
+    holdEviction: () => () => void;
     /** Host surface visibility; does not suspend durable operations. */
     onVisibilityChange: (listener: (visible: boolean) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
@@ -138,6 +140,10 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     let visible = true;
     let evictionAllowed = false;
     const evictionChecks = new Set<() => boolean>();
+    const evictionHolds = new Set<symbol>();
+    const publishEvictionPermission = () => surfaceMessage("milo.surface.eviction", {
+        allowed: evictionAllowed && evictionHolds.size === 0,
+    });
     const visibilityListeners = new Set<(visible: boolean) => void>();
     const setAppearance = (value: Appearance) => {
         const density = normalizeDensity(value.density);
@@ -183,6 +189,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         listeners.clear();
         visibilityListeners.clear();
         evictionChecks.clear();
+        evictionHolds.clear();
         evictionAllowed = false;
         resourceListeners.clear();
         anchorListeners.clear();
@@ -261,7 +268,16 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     setEvictionAllowed: (allowed) => {
                         if (event.data.surface.kind !== "view" || closed) return;
                         evictionAllowed = allowed === true;
-                        surfaceMessage("milo.surface.eviction", { allowed: evictionAllowed });
+                        publishEvictionPermission();
+                    },
+                    holdEviction() {
+                        if (closed) return () => {};
+                        const token = Symbol();
+                        evictionHolds.add(token);
+                        publishEvictionPermission();
+                        return () => {
+                            if (evictionHolds.delete(token)) publishEvictionPermission();
+                        };
                     },
                     onPrepareEviction(guard) {
                         if (closed) return () => {};
@@ -393,9 +409,9 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 if (!Number.isSafeInteger(id) || id <= 0) return;
                 let allowed = false;
                 try {
-                    allowed = !closed && !visible && evictionAllowed && pending.size === 0 &&
+                    allowed = !closed && !visible && evictionAllowed && evictionHolds.size === 0 && pending.size === 0 &&
                         evictionChecks.size > 0 && [...evictionChecks].every((guard) => guard() === true) &&
-                        evictionAllowed && !visible && pending.size === 0;
+                        evictionAllowed && !visible && evictionHolds.size === 0 && pending.size === 0;
                 } catch { /* Fail closed. */ }
                 surfaceMessage("milo.surface.eviction-result", { id, allowed });
                 return;
