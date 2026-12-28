@@ -20,6 +20,7 @@
         acknowledgeAnchor,
         attachRefresh,
         attachEvictionGuard,
+        attachEvictionPreparation,
         refreshView,
         surfaceState,
         columnPreferences,
@@ -42,6 +43,7 @@
         acknowledgeAnchor?: (id: unknown) => void;
         attachRefresh?: (handler: () => void | Promise<void>) => () => void;
         attachEvictionGuard?: (guard: () => boolean) => () => void;
+        attachEvictionPreparation?: (prepare: (signal: AbortSignal) => Promise<boolean>) => () => void;
         refreshView?: (id: string) => void;
         columnPreferences: ReturnType<typeof import("./column-preferences").pluginColumnPreferences>;
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
@@ -105,6 +107,27 @@
         const detachEvictionGuard = attachEvictionGuard?.(() =>
             !lifetime.signal.aborted && evictionAllowed && inflight.size === 0 && !finishRefresh
         );
+        let evictionID = 0;
+        let pendingEviction: { id: number; finish: (allowed: boolean) => void } | undefined;
+        const detachEvictionPreparation = attachEvictionPreparation?.((signal) => {
+            if (!port || signal.aborted || lifetime.signal.aborted || pendingEviction ||
+                !evictionAllowed || inflight.size || finishRefresh) return Promise.resolve(false);
+            return new Promise<boolean>((resolve) => {
+                const id = ++evictionID;
+                const abort = () => finish(false);
+                const finish = (allowed: boolean) => {
+                    if (pendingEviction?.id !== id) return;
+                    pendingEviction = undefined;
+                    signal.removeEventListener("abort", abort);
+                    resolve(allowed && !signal.aborted && !lifetime.signal.aborted &&
+                        evictionAllowed && inflight.size === 0 && !finishRefresh);
+                };
+                pendingEviction = { id, finish };
+                signal.addEventListener("abort", abort, { once: true });
+                try { port?.postMessage({ type: "milo.surface.prepare-eviction", id }); }
+                catch { finish(false); }
+            });
+        });
         let loads = 0;
         let readyTimer: ReturnType<typeof setTimeout> | undefined;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -175,6 +198,11 @@
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.surface.eviction-result") {
+                    if (pendingEviction && data.id === pendingEviction.id)
+                        pendingEviction.finish(data.allowed === true);
+                    return;
+                }
                 if (data?.type === "milo.surface.eviction") {
                     evictionAllowed = surface.kind === "view" && data.allowed === true;
                     return;
@@ -361,6 +389,8 @@
         cleanup = () => {
             if (lifetime.signal.aborted) return;
             lifetime.abort();
+            pendingEviction?.finish(false);
+            detachEvictionPreparation?.();
             detachEvictionGuard?.();
             clearTimeout(readyTimer);
             clearTimeout(handshakeTimer);
