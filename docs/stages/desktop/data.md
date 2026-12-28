@@ -512,3 +512,5 @@ concurrent updates, conflicts, tombstone application and removal of device
 pairing and journal state from the archive. A Playwright test exercises typed
 filters and calendar month paging in the shared Explorer. Quick and full
 `task ai:check` passed using `d5eb8cab` as the baseline.
+`task linux:verify` passed the Linux build, plugin packaging and binding drift
+checks. Race tests passed for Data, Graph and the linked Pages integration.
