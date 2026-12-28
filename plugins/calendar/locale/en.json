@@ -1,4 +1,5 @@
 {
+    "eventResource": "Calendar event",
     "calendar": "Calendar",
     "description": "Manage local calendars and events.",
     "open": "Open calendar",

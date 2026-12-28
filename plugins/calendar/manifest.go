@@ -21,5 +21,8 @@ func BundledManifest() protocol.Manifest {
 	m.Contributes.Views = nil
 	m.Contributes.Editors = nil
 	m.Contributes.Actions = slices.DeleteFunc(m.Contributes.Actions, func(a protocol.Action) bool { return a.Editor != "" })
+	// The desktop reference opener requires the agenda editor.
+	m.Capabilities.Provides = nil
+	m.Permissions = slices.DeleteFunc(m.Permissions, func(grant string) bool { return grant == "integration.provide" })
 	return m
 }

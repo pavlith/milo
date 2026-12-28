@@ -13,7 +13,8 @@
             <Sidebar {bridge} {client} {locale}
                 active={resources.find((item) => item.id === agendaEditor)?.resource} />
         {:else if surface.kind === "editor" && surface.id === agendaEditor}
-            <Agenda {client} {locale} resource={surface.resource} onDirty={bridge.setResourceDirty}
+            {@const eventID = surface.resource?.startsWith("event:") ? surface.resource.slice(6) : undefined}
+            <Agenda {client} {locale} resource={eventID ? "all" : surface.resource} initialEventID={eventID} onDirty={bridge.setResourceDirty}
                 onDataChanged={bridge.onDataChanged} />
         {/if}
     {/snippet}

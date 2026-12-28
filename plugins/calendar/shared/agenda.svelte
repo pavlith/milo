@@ -14,8 +14,8 @@
     import { newID,type CalendarClient,type Calendar,type CalendarEvent,type Cursor,type EventStatus,type Availability,type Visibility,type Attendee } from "./client";
     import AttendeesEditor from "./attendees-editor.svelte";
     import { dateInput,dateTimeInput,localDay,parseDate,shiftDay,weekWindow } from "./dates";
-    let { client, locale, resource = "all", onDirty, onDataChanged }: {
-        client: CalendarClient; locale: Locale; resource?: string;
+    let { client, locale, resource = "all", initialEventID, onDirty, onDataChanged }: {
+        client: CalendarClient; locale: Locale; resource?: string; initialEventID?: string;
         onDirty?: (dirty: boolean) => void;
         onDataChanged?: (refresh: () => void) => () => void;
     } = $props();
@@ -114,7 +114,11 @@
         }catch{if(alive)saveFailed=true;}
         finally{if(alive)saving=false;}
     }
-    async function openEvent(item:CalendarEvent){
+    $effect(() => {
+        const id = initialEventID;
+        if (id) untrack(() => void openEvent({ id }));
+    });
+    async function openEvent(item:Pick<CalendarEvent, "id">){
         if(saving||detailLoading||editing)return;
         detailRequest?.abort();
         const active=new AbortController();detailRequest=active;

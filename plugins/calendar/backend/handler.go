@@ -7,6 +7,7 @@ import (
 )
 func Handler()milo.Handler{
 	return local.Handler(ID,Open,local.Operations[*Store]{
+		Integrations:eventIntegrations(),
 		Actions:map[string]func(*Store,context.Context,map[string]string)error{
 			"calendar-save":local.ActionJSON((*Store).SaveCalendar),
 			"calendar-delete":local.ActionJSON((*Store).DeleteCalendar),

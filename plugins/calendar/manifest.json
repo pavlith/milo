@@ -16,7 +16,8 @@
         "action.register",
         "action.invoke",
         "data.query",
-        "integration.call"
+        "integration.call",
+        "integration.provide"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -90,6 +91,43 @@
                 "version": 1,
                 "operations": [
                     "search"
+                ]
+            }
+        ],
+        "provides": [
+            {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "event",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.calendar.reference-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.calendar.reference-open",
+                        "action": "pavlith.calendar.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.calendar.knowledge-resolve"
+                    }
+                ],
+                "presentation": {
+                    "title": "Calendar event",
+                    "titleKey": "eventResource",
+                    "icon": "table"
+                }
+            },
+            {
+                "id": "milo.knowledge.resource",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.calendar.knowledge-resolve"
+                    }
                 ]
             }
         ]
