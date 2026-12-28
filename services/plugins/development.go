@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// UseDevelopmentPackages configures a launch-scoped overlay before the module
+// UseDevelopmentPackages configures a launch-scoped catalog before the module
 // starts. The installed package tree and plugin data stay in their usual paths.
 func (h *Host) UseDevelopmentPackages(root string) error {
 	if !strings.HasPrefix(h.platform, "linux-") || h.bundles != nil || !filepath.IsAbs(root) {

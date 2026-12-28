@@ -134,7 +134,11 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 	if !identifier.MatchString(id) || len(id) > 90 {
 		return protocol.Manifest{}, "", errors.New("invalid plugin ID")
 	}
-	if dir, ok := h.developmentPackages[id]; ok {
+	if h.developmentPackages != nil {
+		dir, ok := h.developmentPackages[id]
+		if !ok {
+			return protocol.Manifest{}, "", errors.New("plugin not supplied by the development launcher")
+		}
 		m, err := h.readPackage(dir, h.platform)
 		if err == nil && m.ID != id {
 			err = errors.New("development package identity changed")
@@ -165,22 +169,22 @@ func (h *Host) list() ([]Package, error) {
 		for id := range h.bundles {
 			ids = append(ids, id)
 		}
-		slices.Sort(ids)
+	} else if h.developmentPackages != nil {
+		for id := range h.developmentPackages {
+			ids = append(ids, id)
+		}
 	} else {
 		dirs, err := os.ReadDir(h.packages)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
 		for _, dir := range dirs {
-			if dir.IsDir() && identifier.MatchString(dir.Name()) && h.developmentPackages[dir.Name()] == "" {
+			if dir.IsDir() && identifier.MatchString(dir.Name()) {
 				ids = append(ids, dir.Name())
 			}
 		}
-		for id := range h.developmentPackages {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
 	}
+	slices.Sort(ids)
 	result := make([]Package, 0, len(ids))
 	for _, id := range ids {
 		item := Package{ID: id, State: "disabled"}
@@ -220,8 +224,8 @@ func (h *Host) install(source string) error {
 	if err != nil {
 		return err
 	}
-	if h.developmentPackages[m.ID] != "" {
-		return errors.New("plugin is supplied by the development launcher")
+	if h.developmentPackages != nil {
+		return errors.New("plugin catalog is supplied by the development launcher")
 	}
 	if err := os.MkdirAll(h.packages, 0700); err != nil {
 		return err
@@ -258,8 +262,8 @@ func (h *Host) uninstall(id string) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.developmentPackages[id] != "" {
-		return errors.New("plugin is supplied by the development launcher")
+	if h.developmentPackages != nil {
+		return errors.New("plugin catalog is supplied by the development launcher")
 	}
 	if !identifier.MatchString(id) || len(id) > 90 || h.sessions[id] != nil {
 		return errors.New("plugin must be installed and disabled")

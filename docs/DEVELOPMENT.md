@@ -12,9 +12,9 @@ Start a fresh session for independent tasks. Select the skills for the areas bei
 
 Run `task i18n:check` after changing Core or first-party plugin translations. It checks dictionary keys, placeholders and references. The task is included in `task check` and localization-related `task ai:check` runs. [Plugin localization](PLUGINS.md#localizing-a-plugin)
 
-Changes to shared plugin UI or build tooling select checks for all first-party plugins. Shared Go SDK changes also select desktop plugin checks. Use `task linux:verify` to build the host and all five plugins and check binding drift. For plugin-only packaging, run `task deps` once after checkout or dependency changes, then `task plugins:package` or an individual plugin package task.
+Changes to shared plugin UI or build tooling select checks for all first-party plugins. Shared Go SDK changes also select desktop plugin checks. Use `task linux:verify` to build the host and all six plugins and check binding drift. For plugin-only packaging, run `task deps` once after checkout or dependency changes, then `task plugins:package` or an individual plugin package task.
 
-To run the current workspace plugins on X11 with a separate data profile, use an alternate `XDG_DATA_HOME` and keep pnpm on its regular store:
+To run Pages on X11 with a separate data profile, use an alternate `XDG_DATA_HOME` and keep pnpm on its regular store:
 
 ```bash
 milo_data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}

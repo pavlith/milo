@@ -43,7 +43,7 @@ func TestFirstPartyLinuxManifests(t *testing.T) {
 	}
 }
 
-func TestDevelopmentPackageOverridesInstalledCopyAndStartsActive(t *testing.T) {
+func TestDevelopmentCatalogIsIsolatedAndStartsActive(t *testing.T) {
 	root := t.TempDir()
 	m := basicManifest()
 	development := writeFixture(t, m)
@@ -78,15 +78,17 @@ func TestDevelopmentPackageOverridesInstalledCopyAndStartsActive(t *testing.T) {
 		t.Fatalf("development document = %q, %v", html, err)
 	}
 	packages, err := w.List()
-	if err != nil || len(packages) != 2 {
+	if err != nil || len(packages) != 1 || packages[0].ID != m.ID || packages[0].State != "active" {
 		t.Fatalf("unexpected catalog: %+v, %v", packages, err)
 	}
-	states := make(map[string]string)
-	for _, pkg := range packages {
-		states[pkg.ID] = pkg.State
+	if _, err := w.Prepare(t.Context(), other.ID); err == nil {
+		t.Fatal("activated a plugin outside the development catalog")
 	}
-	if states[m.ID] != "active" || states[other.ID] != "disabled" {
-		t.Fatalf("unexpected plugin states: %v", states)
+	if err := w.Uninstall(other.ID); err == nil {
+		t.Fatal("removed a hidden installed plugin")
+	}
+	if err := w.Install(writeFixture(t, basicManifest())); err == nil {
+		t.Fatal("installed a plugin during a development session")
 	}
 	w.Deactivate(m.ID, activation.Session)
 	if err := w.Uninstall(m.ID); err == nil {
@@ -95,5 +97,8 @@ func TestDevelopmentPackageOverridesInstalledCopyAndStartsActive(t *testing.T) {
 	html, err := os.ReadFile(filepath.Join(h.packages, m.ID, m.Version, "ui.html"))
 	if err != nil || string(html) != "<p>fixture</p>" {
 		t.Fatalf("installed document = %q, %v", html, err)
+	}
+	if _, err := os.Stat(filepath.Join(h.packages, other.ID, other.Version, "manifest.json")); err != nil {
+		t.Fatal(err)
 	}
 }

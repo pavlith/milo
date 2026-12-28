@@ -10,7 +10,7 @@ if command -v ss >/dev/null 2>&1; then
     fi
 fi
 
-if [[ ${1:-} != --plugins ]]; then
+if [[ ${1:-} != --pages ]]; then
     exec wails3 dev
 fi
 
@@ -19,11 +19,7 @@ export MILO_DEV_PLUGIN_PACKAGES
 trap 'rm -rf -- "$MILO_DEV_PLUGIN_PACKAGES"' EXIT
 
 pnpm install --frozen-lockfile
-task plugins:package
-
-for taskfile in plugins/*/Taskfile.yml; do
-    plugin=${taskfile%/Taskfile.yml}
-    cp -R -- "$plugin/dist/package" "$MILO_DEV_PLUGIN_PACKAGES/${plugin##*/}"
-done
+task pages:package
+cp -R -- plugins/pages/dist/package "$MILO_DEV_PLUGIN_PACKAGES/pages"
 
 wails3 dev

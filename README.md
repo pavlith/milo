@@ -41,7 +41,7 @@ task run:wayland
 
 Use `task start:x11` or `task start:wayland` to rebuild first, and `task dev:x11` or `task dev:wayland` for development with a specific backend. X11 can be useful on NVIDIA systems where WebKitGTK is less responsive under Wayland. These tasks do not change system settings or force a backend for all users.
 
-On Linux amd64, `task dev:x11` also builds and activates all plugins under `plugins/`. Each launch uses a snapshot of the fresh builds. Milo uses the usual plugin data directories and gives the development packages precedence over installed copies with the same IDs for that session. Restart the command to pick up plugin edits.
+On Linux amd64, `task dev:x11` builds and activates only Pages. The session uses a fresh Pages package and the usual profile data. Other installed plugins remain available in ordinary launches. Restart the command to pick up plugin edits.
 
 Dev mode serves frontend updates via Vite on loopback. End a dev session with **Ctrl+C** in the terminal. The production binary embeds `frontend/dist/` and runs from any working directory. Closing the last native window stops the host and runs the Wails service shutdown hook. On Linux, `task dev` and `task run` (including backend-specific variants) register the user-local Milo icon and desktop entry automatically. Run `task icon:install` to register them independently. The development launcher points to `bin/milo` in the current checkout; it does not start Vite or HMR. An existing non-development launcher is preserved. If an older launcher has no icon, update its `Icon=io.github.pavlith.milo.platform` or reinstall the release. The archive's `install.sh` registers a launcher pointing to the installed binary using its absolute path.
 
