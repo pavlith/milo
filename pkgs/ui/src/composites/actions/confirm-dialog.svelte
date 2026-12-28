@@ -4,7 +4,7 @@
     import InlineStatus from "../../feedback/inline-status/inline-status.svelte";
     import NativeOverlay from "./native-overlay.svelte";
 
-    let { title, description, confirmLabel, cancelLabel, errorMessage, destructive, sheet, confirm, fallback }: {
+    let { title, description, confirmLabel, cancelLabel, errorMessage, destructive, sheet, confirm, fallback, onOpenChange }: {
         title: string;
         description?: string;
         confirmLabel: string;
@@ -14,6 +14,7 @@
         sheet?: boolean;
         confirm: () => void | Promise<void>;
         fallback?: () => HTMLElement | undefined;
+        onOpenChange?: (open: boolean) => void;
     } = $props();
     const id = $props.id();
     let overlay: NativeOverlay;
@@ -42,7 +43,7 @@
 </script>
 
 <NativeOverlay bind:this={overlay} {title} titleId={id} descriptionId={description ? id + "-description" : undefined}
-    {sheet} {fallback} {busy} alert>
+    {sheet} {fallback} {busy} {onOpenChange} alert>
     <h2 {id}>{title}</h2>
     {#if description}<p id={id + "-description"}>{description}</p>{/if}
     {#if failed}<InlineStatus tone="error" message={errorMessage} />{/if}
