@@ -467,6 +467,6 @@ Targeted race tests passed for registration, activation, permission checks
 and Pages restart.
 
 DS04 covers the Pages storage migration only. The Data backup now includes
-`pages/pages.sqlite`. DS05 covers the Drive storage migration only,
-including large files. All other plugin storage migrations
-are on hold. Those plugins continue to use their existing stores.
+`pages/pages.sqlite`. DS05 and Drive development are on hold. All plugins
+except Pages retain their existing stores. No further plugin storage
+migration is scheduled.
