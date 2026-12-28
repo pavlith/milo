@@ -84,6 +84,17 @@
         ).join("");
         const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
+        let lastVisible: boolean | undefined;
+        const isVisible = () => !!frame && !document.hidden && frame.getClientRects().length > 0 && !frame.closest("[inert]");
+        const publishVisibility = () => {
+            if (!port || lifetime.signal.aborted) return;
+            const visible = isVisible();
+            if (visible === lastVisible) return;
+            lastVisible = visible;
+            port.postMessage({ type: "milo.surface.visibility", visible });
+        };
+        const visibilityObserver = new ResizeObserver(publishVisibility);
+        document.addEventListener("visibilitychange", publishVisibility);
         let stopAnchor: (() => void) | undefined;
         let detachRefresh: (() => void) | undefined;
         let refreshID = 0;
@@ -153,6 +164,8 @@
             )
                 return;
             port = event.ports[0];
+            visibilityObserver.observe(frame);
+            lastVisible = isVisible();
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
@@ -310,6 +323,7 @@
             last = value;
             port.postMessage({
                 type: "milo.connected",
+                visible: lastVisible,
                 version: "1",
                 surface: { ...surface, theme: value.theme, locale: value.locale },
                 appearance: value,
@@ -346,6 +360,8 @@
             detachRefresh?.();
             detachRefresh = undefined;
             observer.disconnect();
+            visibilityObserver.disconnect();
+            document.removeEventListener("visibilitychange", publishVisibility);
             unsubscribe();
             window.removeEventListener("message", connect);
             port?.close();
