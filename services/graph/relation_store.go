@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 const relationSchema = `
@@ -33,7 +33,7 @@ func relationArgs(r Relation) []any {
 }
 
 func (s *store) link(ctx context.Context, relation Relation) error {
-	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return s.db.Mutate(ctx, []native.Change{{Resource: relation.Source, Operation: "link"}}, func(tx *sql.Tx) error {
 		for _, ref := range []protocol.ResourceRef{relation.Source, relation.Target} {
 			var exists bool
 			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM resources WHERE owner=? AND type=? AND id=?)",
@@ -51,7 +51,7 @@ func (s *store) link(ctx context.Context, relation Relation) error {
 }
 
 func (s *store) unlink(ctx context.Context, relation Relation) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM relations WHERE source_owner=? AND source_type=? AND source_id=?
+	_, err := s.db.Write(ctx, native.Change{Resource: relation.Source, Operation: "unlink"}, `DELETE FROM relations WHERE source_owner=? AND source_type=? AND source_id=?
  AND target_owner=? AND target_type=? AND target_id=? AND kind=?`, relationArgs(relation)...)
 	return err
 }

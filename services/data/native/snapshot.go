@@ -1,0 +1,83 @@
+package native
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+
+	"modernc.org/sqlite"
+)
+
+func OpenSnapshot(path string) (*sql.DB, error) {
+	if !filepath.IsAbs(path) {
+		return nil, ErrUnavailable
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return nil, ErrUnavailable
+	}
+	// Only completed, standalone snapshots are eligible. Never ignore a live WAL.
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		if _, err := os.Lstat(path + suffix); !errors.Is(err, os.ErrNotExist) {
+			return nil, ErrUnavailable
+		}
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&immutable=1"}
+	return sql.Open("sqlite", u.String())
+}
+
+func Copy(ctx context.Context, db *sql.DB, path string) error {
+	if !filepath.IsAbs(path) {
+		return ErrUnavailable
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	stage, err := os.MkdirTemp(filepath.Dir(path), ".milo-snapshot-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	tmp := filepath.Join(stage, "snapshot.sqlite")
+	u := url.URL{Scheme: "file", Path: tmp}
+	err = conn.Raw(func(driver any) (err error) {
+		source, ok := driver.(interface {
+			NewBackup(string) (*sqlite.Backup, error)
+		})
+		if !ok {
+			return ErrUnavailable
+		}
+		backup, err := source.NewBackup(u.String())
+		if err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, backup.Finish()) }()
+		for {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			more, err := backup.Step(128)
+			if err != nil || !more {
+				return err
+			}
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0600); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return os.Link(tmp, path)
+}

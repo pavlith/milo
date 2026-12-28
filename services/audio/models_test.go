@@ -11,9 +11,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/pavlith/milo/services/data/blob"
 )
 
 func TestModelDownloadIntegrityAndAtomicPublication(t *testing.T) {
@@ -22,21 +25,31 @@ func TestModelDownloadIntegrityAndAtomicPublication(t *testing.T) {
 	spec := modelSpec{"tiny", int64(len(content)), hex.EncodeToString(sum[:])}
 	for _, mode := range []string{"success", "wrong-digest", "cancelled", "existing"} {
 		t.Run(mode, func(t *testing.T) {
-			model := newLocalModels(t.TempDir())
+			root := t.TempDir()
+			var files blob.Store
+			spec := spec
+			if mode == "wrong-digest" {
+				spec.digest = strings.Repeat("0", 64)
+			}
+			if err := files.Register(ID, spec.metadata()); err != nil {
+				t.Fatal(err)
+			}
+			if err := files.Start(root); err != nil {
+				t.Fatal(err)
+			}
+			defer files.Stop()
+			model := newLocalModels(&files)
+			dir := filepath.Join(root, "audio", "models")
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Length", fmt.Sprint(len(content)))
 				_, _ = w.Write(content)
 			}))
 			defer server.Close()
-			spec := spec
-			if mode == "wrong-digest" {
-				spec.digest = strings.Repeat("0", 64)
-			}
 			if mode == "existing" {
-				if err := os.MkdirAll(model.dir, 0700); err != nil {
+				if err := os.MkdirAll(dir, 0700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(model.path(spec), []byte("existing"), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, spec.filename()), []byte("existing"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -70,12 +83,12 @@ func TestModelDownloadIntegrityAndAtomicPublication(t *testing.T) {
 					t.Fatalf("cancelled file published: %v", err)
 				}
 			case "existing":
-				old, readErr := os.ReadFile(model.path(spec))
+				old, readErr := os.ReadFile(filepath.Join(dir, spec.filename()))
 				if !errors.Is(err, errStorage) || readErr != nil || string(old) != "existing" {
 					t.Fatalf("existing file replaced: %v", err)
 				}
 			}
-			entries, err := os.ReadDir(model.dir)
+			entries, err := os.ReadDir(dir)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -2,17 +2,14 @@ package audio
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
 
+	"github.com/pavlith/milo/services/data/blob"
 	"github.com/pavlith/milo/services/task"
 )
 
@@ -37,19 +34,18 @@ type ModelInfo struct {
 }
 
 type localModels struct {
-	dir    string
+	files  blob.Files
 	locks  [len(modelCatalog)]sync.Mutex
 	client http.Client
 }
 
-func (m modelSpec) filename() string              { return "ggml-" + m.id + ".bin" }
-func (m *localModels) path(spec modelSpec) string { return filepath.Join(m.dir, spec.filename()) }
+func (m modelSpec) filename() string { return "ggml-" + m.id + ".bin" }
+func (m modelSpec) metadata() blob.Metadata {
+	return blob.Metadata{ID: m.filename(), Size: m.size, SHA256: m.digest, MIME: "application/octet-stream"}
+}
 
-func newLocalModels(data string) *localModels {
-	m := &localModels{}
-	if filepath.IsAbs(data) {
-		m.dir = filepath.Join(data, "audio", "models")
-	}
+func newLocalModels(files blob.Files) *localModels {
+	m := &localModels{files: files}
 	m.client = http.Client{Timeout: 40 * time.Minute, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if req.URL.Scheme != "https" || req.URL.User != nil || len(via) >= maxRedirects {
 			return http.ErrUseLastResponse
@@ -73,10 +69,10 @@ func (m *localModels) lock(id string) (modelSpec, func(), error) {
 }
 
 func (m *localModels) status(spec modelSpec) string {
-	if m.dir == "" {
+	if m.files == nil || !m.files.Ready() {
 		return "unsupported"
 	}
-	info, err := os.Lstat(m.path(spec))
+	info, err := m.files.Stat(spec.filename())
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return "missing"
@@ -93,9 +89,8 @@ func (w *Workbench) Models(ctx context.Context) []ModelInfo {
 	for _, spec := range modelCatalog {
 		status := models.status(spec)
 		if status == "installed" {
-			file, err := os.Open(models.path(spec))
+			file, err := models.files.Open(ctx, spec.metadata())
 			if err == nil {
-				err = verifyModel(ctx, file, spec, io.Discard, nil)
 				file.Close()
 			}
 			if err != nil {
@@ -112,7 +107,7 @@ func (w *Workbench) DownloadModel(id string) error {
 	s.mu.Lock()
 	owner := s.modelTasks
 	s.mu.Unlock()
-	if owner == nil || !localRuntimeSupported() || s.models.dir == "" {
+	if owner == nil || !localRuntimeSupported() || s.models.files == nil || !s.models.files.Ready() {
 		return errConfig
 	}
 	spec, unlock, err := s.models.lock(id)
@@ -146,7 +141,7 @@ func (w *Workbench) DownloadModel(id string) error {
 
 func (w *Workbench) RemoveModel(id string) error {
 	m := w.service.models
-	if m.dir == "" {
+	if m.files == nil || !m.files.Ready() {
 		return errConfig
 	}
 	spec, unlock, err := m.lock(id)
@@ -154,14 +149,14 @@ func (w *Workbench) RemoveModel(id string) error {
 		return err
 	}
 	defer unlock()
-	info, err := os.Lstat(m.path(spec))
+	info, err := m.files.Stat(spec.filename())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return errInvalid
 	}
-	if err := os.Remove(m.path(spec)); err != nil {
+	if err := m.files.Delete(spec.filename()); err != nil {
 		return errStorage
 	}
 	return nil
@@ -171,9 +166,6 @@ var errStorage = errors.New("audio model storage unavailable")
 var errIntegrity = errors.New("audio model integrity check failed")
 
 func (m *localModels) download(ctx context.Context, spec modelSpec, endpoint string, report task.Report) error {
-	if err := os.MkdirAll(m.dir, 0700); err != nil {
-		return errStorage
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return errProvider
@@ -192,62 +184,15 @@ func (m *localModels) download(ctx context.Context, spec modelSpec, endpoint str
 	if resp.ContentLength >= 0 && resp.ContentLength != spec.size {
 		return errIntegrity
 	}
-	file, err := os.CreateTemp(m.dir, ".download-"+spec.id+"-")
+	err = m.files.Put(ctx, spec.metadata(), resp.Body, report)
+	if errors.Is(err, blob.ErrIntegrity) {
+		return errIntegrity
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err != nil {
 		return errStorage
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	if err := verifyModel(ctx, resp.Body, spec, file, report); err != nil {
-		return err
-	}
-	if file.Sync() != nil || file.Close() != nil {
-		return errStorage
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	// Link publishes the complete bytes without replacing an existing file.
-	if err := os.Link(file.Name(), m.path(spec)); err != nil {
-		return errStorage
-	}
-	return nil
-}
-
-func verifyModel(ctx context.Context, reader io.Reader, spec modelSpec, dst io.Writer, report task.Report) error {
-	hash := sha256.New()
-	writer := io.MultiWriter(hash, dst)
-	reader = io.LimitReader(reader, spec.size+1)
-	var written, checkpoint int64
-	buffer := make([]byte, 128<<10)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		n, err := reader.Read(buffer)
-		if _, writeErr := writer.Write(buffer[:n]); writeErr != nil {
-			return errStorage
-		}
-		written += int64(n)
-		if report != nil && written-checkpoint >= 512<<10 && written < spec.size {
-			progress := float64(written) / float64(spec.size)
-			if err := report(&progress); err != nil {
-				return err
-			}
-			checkpoint = written
-		}
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			return errProvider
-		}
-	}
-	if written != spec.size || hex.EncodeToString(hash.Sum(nil)) != spec.digest {
-		return errIntegrity
 	}
 	return nil
 }

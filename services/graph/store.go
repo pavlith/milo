@@ -5,9 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	_ "modernc.org/sqlite"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 const schema = `
@@ -21,18 +20,10 @@ CREATE TABLE resources (
 );
 `
 
-type store struct{ db *sql.DB }
-
-func openStore(ctx context.Context, dir string) (*store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "knowledge.sqlite", schema+relationSchema+searchSchema+indexingSchema)
-	if err != nil {
-		return nil, err
-	}
-	return &store{db: db}, nil
-}
+type store struct{ db *native.Repository }
 
 func (s *store) put(ctx context.Context, resource Resource) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO resources(owner,type,id,title,revision)
+	_, err := s.db.Write(ctx, native.Change{Resource: resource.Ref, Operation: "upsert"}, `INSERT INTO resources(owner,type,id,title,revision)
  VALUES(?,?,?,?,?) ON CONFLICT(owner,type,id) DO UPDATE SET title=excluded.title,revision=excluded.revision`,
 		resource.Ref.Owner, resource.Ref.Type, resource.Ref.ID, resource.Title, resource.Revision)
 	return err
@@ -52,6 +43,6 @@ func (s *store) get(ctx context.Context, ref protocol.ResourceRef) (Resource, er
 }
 
 func (s *store) remove(ctx context.Context, ref protocol.ResourceRef) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM resources WHERE owner=? AND type=? AND id=?", ref.Owner, ref.Type, ref.ID)
+	_, err := s.db.Write(ctx, native.Change{Resource: ref, Operation: "delete"}, "DELETE FROM resources WHERE owner=? AND type=? AND id=?", ref.Owner, ref.Type, ref.ID)
 	return err
 }

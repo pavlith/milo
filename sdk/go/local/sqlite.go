@@ -23,6 +23,12 @@ const sqliteApplicationID = 0x4d494c4f // MILO
 // OpenSQLite initializes a private WAL database with the release schema at
 // version 1. Each migration advances the version by one.
 func OpenSQLite(ctx context.Context, dir, file, schema string, migrations ...string) (*sql.DB, error) {
+	return OpenSQLiteChecked(ctx, dir, file, schema, migrations, nil, nil)
+}
+
+// OpenSQLiteChecked lets host storage back up existing versions and validate
+// the resulting schema inside the migration transaction.
+func OpenSQLiteChecked(ctx context.Context, dir, file, schema string, migrations []string, before func(*sql.DB, int) error, validate func(*sql.Tx) error) (*sql.DB, error) {
 	if schema == "" {
 		return nil, errors.New("empty database schema")
 	}
@@ -30,7 +36,20 @@ func OpenSQLite(ctx context.Context, dir, file, schema string, migrations ...str
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateSQLite(ctx, db, schema, migrations); err != nil {
+	if before != nil {
+		var version, app int
+		err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+		if err == nil {
+			err = db.QueryRowContext(ctx, "PRAGMA application_id").Scan(&app)
+		}
+		if err == nil && app == sqliteApplicationID && version > 0 && version <= len(migrations) {
+			err = before(db, version)
+		}
+		if err != nil {
+			return nil, errors.Join(err, db.Close())
+		}
+	}
+	if err := migrateSQLite(ctx, db, schema, migrations, validate); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -46,7 +65,7 @@ func OpenSQLite(ctx context.Context, dir, file, schema string, migrations ...str
 	return db, nil
 }
 
-func migrateSQLite(ctx context.Context, db *sql.DB, schema string, migrations []string) error {
+func migrateSQLite(ctx context.Context, db *sql.DB, schema string, migrations []string, validate func(*sql.Tx) error) error {
 	return Transaction(ctx, db, func(tx *sql.Tx) error {
 		var version, applicationID int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
@@ -83,6 +102,9 @@ func migrateSQLite(ctx context.Context, db *sql.DB, schema string, migrations []
 			}
 		}
 		if version == latest {
+			if validate != nil {
+				return validate(tx)
+			}
 			return nil
 		}
 		for _, migration := range migrations[max(0, version-1):] {
@@ -91,6 +113,9 @@ func migrateSQLite(ctx context.Context, db *sql.DB, schema string, migrations []
 			}
 		}
 		_, err := tx.ExecContext(ctx, "PRAGMA user_version="+strconv.Itoa(latest))
+		if err == nil && validate != nil {
+			return validate(tx)
+		}
 		return err
 	})
 }

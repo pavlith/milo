@@ -3,13 +3,13 @@ package plugins
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 )
 
@@ -65,7 +65,7 @@ func TestPeerResourceResolver(t *testing.T) {
 							return protocol.IntegrationResult{}, err
 						}
 						value, err := json.Marshal(protocol.ResourcePreview{
-							Ref: protocol.ResourceRef{Owner: owner, Type: "record", ID: request.ID},
+							Ref:    protocol.ResourceRef{Owner: owner, Type: "record", ID: request.ID},
 							Fields: []protocol.ResourcePreviewField{{Label: protocol.ResourcePreviewLabel{EN: "Status", RU: "Статус"}, Value: "Ready"}},
 						})
 						return protocol.IntegrationResult{Value: value}, err
@@ -99,7 +99,12 @@ func TestPeerResourceResolver(t *testing.T) {
 			}
 			host, _ := testHost(t, func(dir string, services Services) *Host {
 				if indexed {
-					services.Knowledge = knowledge.New(filepath.Join(dir, "knowledge"))
+					services.Data = data.New(dir)
+					var err error
+					services.Knowledge, err = knowledge.New(services.Data)
+					if err != nil {
+						t.Fatal(err)
+					}
 				}
 				h, err := newBundled(dir, services, nil, "android-arm64", []Bundle{source, provider})
 				if err != nil {

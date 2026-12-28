@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 )
 
@@ -40,7 +40,12 @@ func TestKnowledgeProviderLease(t *testing.T) {
 		}}
 	}
 	host, _ := testHost(t, func(dir string, services Services) *Host {
-		services.Knowledge = knowledge.New(filepath.Join(dir, "knowledge"))
+		services.Data = data.New(dir)
+		var err error
+		services.Knowledge, err = knowledge.New(services.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
 		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{bundle})
 		if err != nil {
 			t.Fatal(err)

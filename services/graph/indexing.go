@@ -112,8 +112,10 @@ func (o *Owner) indexPage(parent context.Context, resolve IndexChangesResolver) 
 
 func (o *Owner) saveIndexCheckpoint(parent context.Context, epoch string, sequence int64) error {
 	return o.withStore(parent, func(ctx context.Context, db *store) error {
-		_, err := db.db.ExecContext(ctx, `INSERT INTO index_checkpoints(owner,epoch,sequence) VALUES(?,?,?)
+		return db.db.Mutate(ctx, nil, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT INTO index_checkpoints(owner,epoch,sequence) VALUES(?,?,?)
  ON CONFLICT(owner) DO UPDATE SET epoch=excluded.epoch,sequence=excluded.sequence`, o.id, epoch, sequence)
-		return err
+			return err
+		})
 	})
 }

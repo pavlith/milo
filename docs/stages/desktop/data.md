@@ -12,8 +12,8 @@ migration helper. No external server or new dependency is required.
   agent access is exposed. The owner is a host-supplied identity.
 - Existing plugin databases and graph resource projections are unchanged.
 
-Next: DS02 defines the dynamic schema registry and typed field metadata;
-DS03 introduces transactional SQLite DDL. Keep one canonical record identity
+Next: DS01.02 defines the dynamic schema registry and typed field metadata;
+DS01.03 introduces transactional SQLite DDL. Keep one canonical record identity
 when integrating Pages. Temphia DynDB is an architectural reference;
 this stage uses Milo's existing infrastructure and contains no copied
 Temphia source.
@@ -21,7 +21,7 @@ Temphia source.
 Verification: `go test ./services/data ./services/system`; desktop host
 lifecycle: `go test ./desktop` in the supported native build environment.
 
-## DS02 — Dynamic Schema Registry
+## DS01.02 — Dynamic Schema Registry
 
 Schema version 2 adds owner-scoped groups, optional collection group membership
 and ordered, stable field identities. The trusted Go API exposes CreateGroup,
@@ -31,13 +31,13 @@ field metadata. Cross-owner group references are rejected in the API and by
 composite foreign keys. Collection names remain unique per owner.
 
 Initial field kinds match Pages (text, number, checkbox, date, reference).
-Field values and physical record tables do not exist yet. DS03 must couple
-DDL and metadata changes in one transaction; DS04 expands field validation.
+Field values and physical record tables do not exist yet. DS01.03 must couple
+DDL and metadata changes in one transaction; DS01.04 expands field validation.
 No plugin or agent endpoint is exposed.
 
-## DS03 — SQLite Dynamic DDL Engine
+## DS01.03 — SQLite Dynamic DDL Engine
 
-Schema version 3 adds the physical table registry. Existing DS01/DS02 catalogs
+Schema version 3 adds the physical table registry. Existing DS01/DS01.02 catalogs
 are materialized transactionally before the service becomes available.
 New collections create their physical table in the catalog transaction.
 Tables and fields use validated stable IDs (records_<id>, f_<id>) rather
@@ -46,11 +46,11 @@ identity, revision and timestamps. Schema changes preserve values for
 unchanged field IDs and kinds. Removing populated fields, converting
 populated field types or introducing required values without a backfill
 is rejected. Renames/reordering are metadata-only.
-Structural changes rebuild the table atomically; future DS07 indexes and
+Structural changes rebuild the table atomically; future DS01.07 indexes and
 FTS must be reconciled in the same transaction. No arbitrary SQL, record
-RPC or plugin access is exposed. DS04 adds typed value validation.
+RPC or plugin access is exposed. DS01.04 adds typed value validation.
 
-## DS04 — Typed Fields Registry
+## DS01.04 — Typed Fields Registry
 
 Version 4 expands field kinds and persists select options. A single registry
 maps field kinds to SQLite storage. EncodeValue and DecodeValue validate JSON
@@ -62,7 +62,7 @@ Milo resource URIs; existence, file kind and authorization are not checked yet.
 Select options are strings; removing an option in use is rejected. Formula,
 rollup and record CRUD remain future stages. No frontend or RPC is exposed.
 
-## DS05 — Record CRUD and Batch Operations
+## DS01.05 — Record CRUD and Batch Operations
 
 Trusted Go callers can create, get, patch, delete and page through records.
 MutateRecords provides mixed atomic batches for one collection, at most 100
@@ -77,7 +77,7 @@ identifiers; callers must not reuse deleted IDs (durable tombstones are not
 implemented yet). No schema migration, frontend or plugin RPC is introduced.
 References remain syntax-checked only until authorized resolution is added.
 
-## DS06 — Query Engine
+## DS01.06 — Query Engine
 
 QueryRecords supports bounded nested boolean filters, typed comparisons,
 literal case-sensitive text matching, array membership, null predicates,
@@ -88,7 +88,7 @@ tie breaker. A deleted anchor is rejected; concurrent changes to sort values
 can change page membership. Query schema revision must match. No raw SQL,
 cross-collection joins or FTS are exposed by this stage.
 
-## DS07 — Indexes and FTS5
+## DS01.07 — Indexes and FTS5
 
 Schema version 5 persists index specifications. ReplaceIndexes atomically
 replaces normal/unique composite indexes and at most one FTS5 index per
@@ -99,7 +99,7 @@ an index are rejected until the index is explicitly changed. QueryRecords
 accepts Text as a literal FTS phrase (not raw MATCH syntax). Unique indexes
 have native SQLite NULL semantics. Index changes increment schema revision.
 
-## DS08 — Transactions and Revision Control
+## DS01.08 — Transactions and Revision Control
 
 Version 6 adds durable record identity tombstones. A deleted ID cannot be
 recreated in the same collection. MutateCollections provides bounded atomic
@@ -109,7 +109,7 @@ are validated in the transaction before writes. Existing MutateRecords is
 a wrapper over the same implementation. Tombstones cover deletions from
 this version onward; previously deleted IDs are not recoverable.
 
-## DS09 — Relations and Reverse References
+## DS01.09 — Relations and Reverse References
 
 Version 7 adds a transactional derived reference index for reference, file
 and multifile values. Native records have canonical milo://milo.data/record/
@@ -122,7 +122,7 @@ wired; the backlink API is owner-scoped and trusted-only. Existing links
 are backfilled without destructive repair. Relation pages use bounded
 offset pagination, not a stable snapshot across concurrent writes.
 
-## DS10 — Computed Values (initial engine)
+## DS01.10 — Computed Values (initial engine)
 
 Version 8 stores nonrecursive computed definitions, evaluated in a live
 transaction. Binary numeric formulas support add/subtract/multiply/divide.
@@ -133,7 +133,7 @@ No arbitrary scripts, persisted computed cells, currency arithmetic,
 computed sorting/filtering or direct Pages migration yet. Computed values
 have a separate read API rather than writable physical field columns.
 
-## DS11 — Change Events and Activity History (durable feed)
+## DS01.11 — Change Events and Activity History (durable feed)
 
 Version 9 adds an append-only owner-scoped metadata feed. Collection creation,
 schema/index/computed updates and record create/update/delete append events
@@ -144,7 +144,7 @@ Values are intentionally not logged. Prior changes are not reconstructed;
 live notifications, retention policy, user attribution, before/after
 diffs and automation dispatch remain future work.
 
-## DS12 — Saved Views
+## DS01.12 — Saved Views
 
 Version 10 persists ordered, named views with stable IDs. Table, list, gallery,
 board (select grouping), and calendar (date/datetime field) are presentation
@@ -154,7 +154,7 @@ is revision-checked and journals the change. QueryView uses QueryRecords,
 rejecting a stale revision. Invalid dependencies are retained and explicitly
 marked invalid on list rather than silently deleting a user's view.
 
-## DS13 — Go Data SDK and Plugin Host
+## DS01.13 — Go Data SDK and Plugin Host
 
 Shared Go wire types live in sdk/go/data and are aliased by the host store.
 The new data.store.read and data.store.write grants are separate from
@@ -175,7 +175,7 @@ service calls.
 
 ## DS00 — Stabilization in progress
 
-The initial DS01–DS13 implementation has been formatted with `gofmt`.
+The initial DS01–DS01.13 implementation has been formatted with `gofmt`.
 Verified locally: Data Service, Plugin Host, System and Go Data SDK tests.
 Mail's inline-image occurrence counter had been declared in the attribute
 sanitizer instead of the traversal; that build blocker is fixed separately.
@@ -190,7 +190,7 @@ collections, inspect dependency counts and explicitly confirm deletion of
 populated collections. Incoming references and computed dependents prevent
 deletion. Physical tables, FTS triggers, indexes and catalog metadata are
 removed atomically, while activity and deleted identity remain durable.
-These APIs do not yet constitute DS15/DS16 UI completion. Safe field
+These APIs do not yet constitute DS01.15/DS01.16 UI completion. Safe field
 conversion/backfill, full expressions, attribution and live notifications
 remain part of stabilization.
 
@@ -211,7 +211,7 @@ Existing populated values are checked when constraints change; changing the
 currency/precision of populated money is rejected. Currency storage remains
 integer minor units. No external reference existence check is claimed.
 
-## DS14 — Shared fields (implemented for physical registry; verification ongoing)
+## DS01.14 — Shared fields (implemented for physical registry; verification ongoing)
 
 `@milo-platform/view/data` exports the canonical field presentation registry,
 validation, formatting, FieldEditor, FieldValue and RecordForm. It covers the
@@ -221,7 +221,7 @@ and empty strings remain distinct. RecordForm supports validation, JSON parse
 errors, dirty drafts, asynchronous failure and submit state. Computed formula
 and rollup values are currently read-only in the record inspector.
 
-## DS15 / DS16 — Initial schema designer and Data Workbench
+## DS01.15 / DS01.16 — Initial schema designer and Data Workbench
 
 The desktop shell registers a Data activity, catalog sidebar, collection editor,
 actions, context menus and a collection search provider. The catalog supports
@@ -238,10 +238,10 @@ current page. Index and computed definitions, record activity, relations and
 backlinks are accessible in the editor. Workbench sessions retain drafts and
 participate in the existing dirty-close lifecycle.
 
-These are partial DS15/DS16 implementations: visual migration/backfill,
+These are partial DS01.15/DS01.16 implementations: visual migration/backfill,
 full calendar grid, table clipboard/navigation/resizing, global storage settings,
 favorites/recent and provider browsing remain outstanding. Pages has not been
-migrated, so DS17–DS21 are not complete.
+migrated, so DS01.17–DS21 are not complete.
 
 Verification in this block: `go test ./services/data ./services/plugins
 ./services/system ./desktop`, Go Data SDK tests, `task sdk:check`, resource
@@ -286,7 +286,7 @@ event bus has been introduced. Retention/cursor APIs are currently trusted Go
 operations; the full policy editor and external automation adapter remain future
 work. Group mutations now journal events too.
 
-### DS10 expression engine and extended fields
+### DS01.10 expression engine and extended fields
 
 Computed formulas now use a bounded, typed JSON expression AST. Supported
 operations include arithmetic, comparisons, boolean operations, lazy `if`,
@@ -310,7 +310,7 @@ Computed filter/sort pushdown and provider rollups are still outstanding.
 Verified: null/zero/false semantics, computed dependencies and cycle rejection,
 multiple outgoing references, live rollup results and restricted deletion.
 
-## DS18 — Provider registry (read/search integration)
+## DS01.18 — Provider registry (read/search integration)
 
 The native Data Service owns activation-scoped provider leases. Existing
 `milo.resource.references` capability declarations are adapted rather than
@@ -328,12 +328,12 @@ and rechecked after completion. No arbitrary SQL, global plugin privilege or
 AI mutation bypass is introduced. Providers truthfully advertise only read and
 search. Complete typed domain schemas, general query/filter/sort, provider
 mutation/events, per-collection grants and `milo.data.provider` declarations
-remain outstanding; this is not full DS18 completion.
+remain outstanding; this is not full DS01.18 completion.
 
 Verified: lease revocation, cancellation, owner spoofing and discovery isolation,
 plus Data/Plugin Host/desktop package tests and Svelte contract checking.
 
-## DS19 — Native Data Knowledge integration
+## DS01.19 — Native Data Knowledge integration
 
 The desktop lifecycle attaches Data as `milo.data` to the existing Knowledge
 resolver, indexing scheduler, full-text search, graph and approved content
@@ -383,13 +383,66 @@ insert-only, limited to 100 operations and bounded by the transport.
 back. Commit rechecks constraints. A page package does not clone a collection.
 
 The trusted Go host can use Backup, PreviewSnapshot and RestoreSnapshot for
-standalone Data SQLite files. Restore requires a new directory. No plugin
-or Workbench RPC exposes whole-store backups. Snapshot verification covers
-the current schema version, integrity and foreign keys. Tests exercise FTS,
-record identity, revision, owner isolation, cancellation and no overwrite.
+a managed Data archive. The trusted Workbench invokes native file dialogs
+and plugins have no snapshot access. Restore requires a new directory.
+Snapshot verification covers schema versions, integrity and foreign keys.
 
 Pages collection storage remains in documents.sqlite. Its embedded block,
 record body, template and relation transactions still depend on that store.
 No legacy tables were removed. Domain providers remain read/search only.
-The full Pages migration, cross-collection packages, host backup UI and
-large-profile performance acceptance remain open.
+The full Pages migration, cross-collection packages and large-profile
+performance acceptance remain open.
+
+## DS02 — Centralized Core Data Architecture
+
+Desktop registers schemas before the lifecycle manager starts. Settings
+precedes Data. Data opens the dynamic catalog, the registered native
+namespaces in sorted order and the registered file catalog. Graph attaches
+the Data provider during startup. The plugin host waits for Graph and
+account initialization. Shutdown releases owners before Data closes stores.
+
+| Storage | Authority and lifecycle |
+| --- | --- |
+| `data/data.sqlite` | Dynamic collections, typed records, views, indexes, relations, activity and durable change feeds. |
+| `knowledge/knowledge.sqlite` | Graph owns resource projections, explicit links, derived edges, FTS5 documents and checkpoints. Providers own source records. |
+| `accounts/accounts.sqlite` | Agent owns the host ID, account metadata and references to private credentials. |
+| `audio/models` | Audio registers the Whisper model IDs, MIME types, byte counts and SHA-256 digests. Data verifies streams and publishes completed files atomically. |
+| Configuration and credentials | Settings and private credential files stay under the configuration directory. |
+| Runtime state | Tasks, notifications, action registrations, search providers and Agent streams use memory. Logs and temporary files remain system infrastructure. |
+| Plugins | Existing plugin databases, attachments and packages retain their own lifecycle. |
+
+The SQLite engine retains private file checks, WAL, foreign keys, busy
+timeouts and transactional migrations. Each namespace has a single
+registration and an isolated repository. The history table records the
+owner, namespace and applied versions. Existing catalogs and knowledge
+databases upgrade in place. Before an upgrade Data writes a private SQLite
+backup under `backups/`. Validation runs before commit. Failed startup
+closes opened stores. Transactions are atomic within a single database.
+
+Graph keeps canonical source identities and rechecks authorization.
+Published titles and FTS content are projections. The dynamic record feed
+drives indexing. Explicit graph links retain their own provenance. Native
+mutations emit host invalidations after commit. Dynamic collections retain
+their durable feed and consumer cursors.
+
+Under the existing account lock, Agent imports the private `accounts.json`
+once. The original file is the pre-import backup. Token generations are
+private files. Agent verifies their contents before committing metadata and
+checks the imported rows inside the transaction. The profile row marks
+completion. Missing credentials require a fresh sign-in.
+
+The trusted host saves a ZIP archive with a versioned manifest, per-file
+SHA-256, byte counts and SQLite versions. SQLite online backup captures
+committed WAL state. Preview and restore check paths, checksums, integrity
+and foreign keys. Restore creates a fresh profile directory. The archive
+covers Data-managed databases and registered models. Configuration,
+credentials, plugin storage and logs are outside its scope.
+
+Verification includes native migration rollback and retry, account import
+and redaction, graph persistence, search, dynamic record operations, model
+integrity, backup and restore, and a Go source check for storage bypasses.
+Linux verification passed with `task linux:verify`, including host and SDK
+checks, Workbench tests, desktop integration, all six first-party plugin
+packages and binding drift checks. The host race tests passed for Data,
+Agent, Graph, Audio, Desktop and the plugin host. Interactive acceptance
+with a live account and a large profile remains open.

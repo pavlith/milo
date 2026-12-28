@@ -458,6 +458,9 @@ func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Serv
 	manager := lifecycle.NewManager(log)
 	definitions := []lifecycle.Definition{preferences.Definition(), logs.Definition(preferences),
 		inbox.Definition(), tasks.Definition(), actions.Definition(), searches.Definition(), h.Definition()}
+	if h.services.Data != nil {
+		definitions = append(definitions, h.services.Data.Definition())
+	}
 	if h.services.Knowledge != nil {
 		definitions = append(definitions, h.services.Knowledge.Definition())
 	}

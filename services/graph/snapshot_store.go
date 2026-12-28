@@ -4,14 +4,14 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 // K03b projection edges have a separate origin from explicit native Link.
 
 func (s *store) replaceProjected(ctx context.Context, ref protocol.ResourceRef, edges []Relation) error {
-	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return s.db.Mutate(ctx, []native.Change{{Resource: ref, Operation: "relations"}}, func(tx *sql.Tx) error {
 		var exists bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM resources WHERE owner=? AND type=? AND id=?)", ref.Owner, ref.Type, ref.ID).Scan(&exists); err != nil {
 			return err

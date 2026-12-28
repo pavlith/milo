@@ -2,14 +2,11 @@ package desktop
 
 import (
 	"log/slog"
-	"path/filepath"
 
-	"context"
 	"github.com/pavlith/milo/core"
-	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/services/agent"
 	"github.com/pavlith/milo/services/audio"
-	"github.com/pavlith/milo/services/data"
+	"github.com/pavlith/milo/services/data/blob"
 	knowledge "github.com/pavlith/milo/services/graph"
 	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/system"
@@ -24,16 +21,22 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	h.modules = builtin.Manager
 	h.logger = builtin.Logger.For("app")
+	var accounts *agent.Accounts
 	if paths.Data != "" {
-		h.knowledge = knowledge.New(filepath.Join(paths.Data, "knowledge"))
-		if err := h.modules.Register(h.knowledge.Definition()); err != nil {
+		if paths.Config != "" {
+			accounts, err = agent.NewAccounts(builtin.Data, paths.Config)
+			if err != nil {
+				return nil, err
+			}
+			if err = h.modules.Register(accounts.Definition()); err != nil {
+				return nil, err
+			}
+		}
+		h.knowledge, err = knowledge.New(builtin.Data)
+		if err != nil {
 			return nil, err
 		}
-	}
-	if builtin.Data != nil && h.knowledge != nil {
-		if err := h.modules.Register(lifecycle.Definition{ID: "data-knowledge", Stop: func(context.Context) error { return nil }, Dependencies: []string{data.ID, knowledge.ID}, Start: func(_ context.Context, scope *lifecycle.Scope) error {
-			return builtin.Data.RegisterKnowledge(scope, h.knowledge)
-		}}); err != nil {
+		if err := h.modules.Register(h.knowledge.Definition()); err != nil {
 			return nil, err
 		}
 	}
@@ -46,16 +49,27 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 			return nil, err
 		}
 	}
-	if err := h.modules.Register(pluginHost.Definition()); err != nil {
+	pluginDefinition := pluginHost.Definition()
+	if accounts != nil {
+		pluginDefinition.Dependencies = append(pluginDefinition.Dependencies, agent.AccountsID)
+	}
+	if err := h.modules.Register(pluginDefinition); err != nil {
 		return nil, err
 	}
-	audioService := audio.New(builtin.Settings, builtin.Tasks, paths.Config, paths.Data)
+	var blobs blob.Files
+	if builtin.Data != nil {
+		blobs = builtin.Data.Files()
+	}
+	audioService, err := audio.New(builtin.Settings, builtin.Tasks, paths.Config, blobs)
+	if err != nil {
+		return nil, err
+	}
 	audioService.UseDevelopmentEnvironment()
 	if err := h.modules.Register(audioService.Definition()); err != nil {
 		return nil, err
 	}
 	services := append([]application.Service{application.NewService(h)}, systemnative.Services(builtin)...)
-	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbenchWithKnowledge(h.knowledge, paths.Config)), application.NewService(audio.NewWorkbench(audioService))), nil
+	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbenchWithKnowledge(h.knowledge, accounts)), application.NewService(audio.NewWorkbench(audioService))), nil
 }
 
 func (h *Host) dispatchModuleEvent(name string, data any) {

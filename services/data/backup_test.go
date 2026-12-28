@@ -1,13 +1,19 @@
 package data
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pavlith/milo/services/data/blob"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 func TestSnapshotWALIdentityAndIsolation(t *testing.T) {
@@ -30,7 +36,7 @@ func TestSnapshotWALIdentityAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	path := filepath.Join(root, "snapshot #1.sqlite")
+	path := filepath.Join(root, "snapshot #1.zip")
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := s.Backup(cancelled, path); !errors.Is(err, context.Canceled) {
@@ -73,5 +79,74 @@ func TestSnapshotWALIdentityAndIsolation(t *testing.T) {
 	}
 	if _, err := os.Stat(bad + ".restore"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
+	}
+}
+
+func TestManagedSnapshotRoundTrip(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	content := "model bytes"
+	m := blob.Metadata{ID: "model.bin", Size: int64(len(content)), MIME: "application/octet-stream", SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(content)))}
+	start := func(dir string) (*Service, *native.Repository) {
+		s := New(dir)
+		if err := s.blobs.Register("audio", m); err != nil {
+			t.Fatal(err)
+		}
+		repo, err := s.Register(native.Schema{Owner: "example", Namespace: "example", Tables: []string{"items"}, Baseline: "CREATE TABLE items(id INTEGER PRIMARY KEY, title TEXT NOT NULL)"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.start(ctx, nil); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := s.stop(context.Background()); err != nil {
+				t.Error(err)
+			}
+		})
+		return s, repo
+	}
+	s, repo := start(filepath.Join(root, "profile"))
+	if _, err := repo.Write(ctx, native.Change{Operation: "create"}, "INSERT INTO items VALUES(42,'saved')"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.blobs.Put(ctx, m, strings.NewReader(content), nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "backup.zip")
+	if _, err := s.Backup(ctx, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.blobs.Delete(m.ID); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(root, "restore")
+	if _, err := RestoreSnapshot(ctx, path, dest); err != nil {
+		t.Fatal(err)
+	}
+	restored, repo := start(dest)
+	var title string
+	if err := repo.QueryRowContext(ctx, "SELECT title FROM items WHERE id=42").Scan(&title); err != nil || title != "saved" {
+		t.Fatal(title, err)
+	}
+	file, err := restored.blobs.Open(ctx, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := bytes.Index(raw, []byte(content))
+	if index < 0 {
+		t.Fatal("missing model")
+	}
+	raw[index] ^= 1
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PreviewSnapshot(ctx, path); err == nil {
+		t.Fatal("damaged archive accepted")
 	}
 }

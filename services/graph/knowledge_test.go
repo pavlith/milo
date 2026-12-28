@@ -10,12 +10,20 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 )
 
 func startService(t *testing.T, dir string) (*Service, *lifecycle.Manager) {
 	t.Helper()
-	s := New(dir)
+	catalog := data.New(dir)
+	s, err := New(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
 	m := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	if err := m.Register(catalog.Definition()); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.Register(s.Definition()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +82,7 @@ func TestOwnerProjectionLifecycle(t *testing.T) {
 	if err := manager.Shutdown(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(filepath.Join(dir, "knowledge.sqlite"))
+	info, err := os.Stat(filepath.Join(dir, "knowledge", "knowledge.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -74,11 +74,11 @@ type Workbench struct {
 	streams        map[string]string
 	contextMu      sync.Mutex
 	usedApprovals  map[string]time.Time
-	accounts       *accountStore
+	accounts       *Accounts
 	knowledge      *knowledge.Service
 }
 
-func NewWorkbench(config ...string) *Workbench {
+func NewWorkbench() *Workbench {
 	base := strings.TrimSpace(os.Getenv("MILO_AI_BASE_URL"))
 	if base == "" {
 		base = "https://api.openai.com/v1"
@@ -102,15 +102,16 @@ func NewWorkbench(config ...string) *Workbench {
 		local.Transport = transport
 		w.localClient = &local
 	}
-	if len(config) == 1 && config[0] != "" {
-		w.accounts = &accountStore{directory: config[0], client: w.client}
-	}
 	return w
 }
 
 // NewWorkbenchWithKnowledge is used only by trusted desktop composition.
-func NewWorkbenchWithKnowledge(service *knowledge.Service, config ...string) *Workbench {
-	w := NewWorkbench(config...)
+func NewWorkbenchWithKnowledge(service *knowledge.Service, accounts *Accounts) *Workbench {
+	w := NewWorkbench()
+	if accounts != nil {
+		accounts.client = w.client
+		w.accounts = accounts
+	}
 	w.knowledge = service
 	return w
 }

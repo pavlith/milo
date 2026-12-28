@@ -2,6 +2,7 @@ package data
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,7 +65,7 @@ func TestDDLReconcilePreservesRecords(t *testing.T) {
 func TestDDLBackfillsVersionTwo(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "data.sqlite", schema, registryMigration)
+	db, err := local.OpenSQLite(ctx, filepath.Join(dir, "data"), "data.sqlite", schema, registryMigration)
 	if err != nil {
 		t.Fatal(err)
 	}

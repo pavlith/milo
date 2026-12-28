@@ -10,11 +10,13 @@ import (
 	"sync"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/sdk/go/local"
-	_ "modernc.org/sqlite"
+	"github.com/pavlith/milo/services/data/blob"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 const ID = "data"
+
+var catalogSchema = native.Schema{Owner: ID, Namespace: ID, Tables: []string{"data_collections", "data_fields", "data_changes", "data_record_tables", "data_resource_epoch"}, Baseline: schema, Initial: []string{registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration, resourceIndexMigration}}
 
 var (
 	ErrPermission     = errors.New("data operation denied")
@@ -31,6 +33,8 @@ var (
 )
 
 type Service struct {
+	registry  native.Registry
+	blobs     blob.Store
 	packageTx *sql.Tx // non-nil only inside packageTransaction
 	providers providerRegistry
 	dir       string
@@ -45,9 +49,18 @@ func New(dir string, changed ...func()) *Service {
 	s := &Service{dir: dir}
 	if len(changed) > 0 {
 		s.changed = changed[0]
+		if s.changed != nil {
+			s.registry.Changed = func([]native.Change) { s.changed() }
+		}
 	}
 	return s
 }
+
+func (s *Service) Register(schema native.Schema) (*native.Repository, error) {
+	return s.registry.Register(schema)
+}
+
+func (s *Service) Files() blob.Files { return &s.blobs }
 
 func (s *Service) Definition() lifecycle.Definition {
 	return lifecycle.Definition{ID: ID, Start: s.start, Stop: s.stop}
@@ -59,7 +72,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration, resourceIndexMigration)
+	db, err := native.Open(ctx, s.dir, catalogSchema)
 	if err != nil {
 		return err
 	}
@@ -74,6 +87,13 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if err := seedDataResources(ctx, db); err != nil {
 		_ = db.Close()
 		return err
+	}
+
+	if err := s.registry.Start(ctx, s.dir); err != nil {
+		return errors.Join(err, db.Close())
+	}
+	if err := s.blobs.Start(s.dir); err != nil {
+		return errors.Join(err, s.registry.Stop(), db.Close())
 	}
 	s.db, s.ctx = db, ctx
 	return nil
@@ -94,7 +114,7 @@ func (s *Service) stop(context.Context) error {
 	}
 	db := s.db
 	s.db = nil
-	return db.Close()
+	return errors.Join(s.blobs.Stop(), s.registry.Stop(), db.Close())
 }
 
 // running requires the service read or write lock.

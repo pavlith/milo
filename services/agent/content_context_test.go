@@ -15,6 +15,7 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 )
 
@@ -51,8 +52,15 @@ func TestContentApprovalDistinctFromMetadata(t *testing.T) {
 }
 
 func TestContentNativeEgressAndHistory(t *testing.T) {
-	s := knowledge.New(t.TempDir())
 	m := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	catalog := data.New(t.TempDir())
+	s, err := knowledge.New(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Register(catalog.Definition()); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.Register(s.Definition()); err != nil {
 		t.Fatal(err)
 	}
@@ -208,8 +216,9 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 		request.URL = localEndpoint
 		return server.Client().Transport.RoundTrip(request)
 	})}
-	w.accounts = &accountStore{directory: t.TempDir(), client: w.client}
-	accountData, err := w.accounts.load()
+	w.accounts = testAccounts(t)
+	w.accounts.client = w.client
+	accountData, err := w.accounts.load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +226,7 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 		ClientID: "oaiapp_test", Subject: "test-subject", Expiry: time.Now().Add(time.Hour),
 		Tokens: tokens{Access: "mock-access", Refresh: "mock-refresh", Type: "Bearer", Scope: requestedScopes, Expires: 3600},
 	}}
-	if err := w.accounts.save(accountData); err != nil {
+	if err := w.accounts.save(t.Context(), accountData); err != nil {
 		t.Fatal(err)
 	}
 	c = contentCompletion(t)
@@ -234,8 +243,15 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 // A malformed provider fragment must never reach either the outbound
 // request or the native receipt, even when the primary passage was valid.
 func TestMalformedProviderPassageNeverLeavesNativeContext(t *testing.T) {
-	s := knowledge.New(t.TempDir())
 	m := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	catalog := data.New(t.TempDir())
+	s, err := knowledge.New(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Register(catalog.Definition()); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.Register(s.Definition()); err != nil {
 		t.Fatal(err)
 	}

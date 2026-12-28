@@ -3,10 +3,11 @@ package graph
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/pavlith/milo/core/lifecycle"
-
+	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -96,17 +97,17 @@ func TestRelationsOwnershipAndPagination(t *testing.T) {
 func TestRelationPersistence(t *testing.T) {
 	dir := t.TempDir()
 	ctx := t.Context()
-	legacy, err := openStore(ctx, dir)
+	legacy, err := local.OpenSQLite(ctx, filepath.Join(dir, "knowledge"), "knowledge.sqlite", schema+relationSchema+searchSchema+indexingSchema)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := protocol.ResourceRef{Owner: "example.notes", Type: "block", ID: "old"}
 	b := protocol.ResourceRef{Owner: "example.files", Type: "file", ID: "new"}
-	if err := legacy.put(ctx, Resource{Ref: a, Title: "Existing title", Revision: "1"}); err != nil {
-		legacy.db.Close()
+	if _, err := legacy.ExecContext(ctx, "INSERT INTO resources VALUES(?,?,?,?,?)", a.Owner, a.Type, a.ID, "Existing title", "1"); err != nil {
+		legacy.Close()
 		t.Fatal(err)
 	}
-	if err := legacy.db.Close(); err != nil {
+	if err := legacy.Close(); err != nil {
 		t.Fatal(err)
 	}
 	s, manager := startService(t, dir)

@@ -34,7 +34,7 @@ var ffmpegFormats = map[string]string{
 }
 
 func (s *Service) localTranscribe(ctx context.Context, config Config, data []byte, contentType string) (string, error) {
-	if !localRuntimeSupported() || s.models.dir == "" {
+	if !localRuntimeSupported() || s.models.files == nil || !s.models.files.Ready() {
 		return "", errConfig
 	}
 	ctx, cancel := context.WithTimeout(ctx, localTimeout)
@@ -47,16 +47,12 @@ func (s *Service) localTranscribe(ctx context.Context, config Config, data []byt
 	if s.models.status(spec) != "installed" {
 		return "", errConfig
 	}
-	path := s.models.path(spec)
-	file, err := os.Open(path)
+	file, err := s.models.files.Open(ctx, spec.metadata())
 	if err != nil {
 		return "", errStorage
 	}
-	err = verifyModel(ctx, file, spec, io.Discard, nil)
-	file.Close()
-	if err != nil {
-		return "", err
-	}
+	defer file.Close()
+	path := file.Name()
 	format := ffmpegFormats[extension(contentType)]
 	if format == "" {
 		return "", errInvalid

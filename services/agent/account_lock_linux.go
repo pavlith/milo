@@ -14,7 +14,7 @@ import (
 
 // One lock covers credential load, sign-in, refresh and atomic replacement.
 // Refresh-token rotation must not race another desktop process.
-func (s *accountStore) lock(ctx context.Context) (func(), error) {
+func (s *Accounts) lock(ctx context.Context) (func(), error) {
     directory := filepath.Dir(s.path())
     if os.MkdirAll(directory, 0700) != nil { return nil, errAuth }
     info, err := os.Lstat(directory)

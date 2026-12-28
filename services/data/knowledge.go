@@ -9,10 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 const resourceIndexMigration = `
@@ -173,7 +171,7 @@ func (s *Service) ResourceSnapshot(ctx context.Context, ref protocol.ResourceRef
 	return projection, body, nil
 }
 
-func (s *Service) dataIndexChanges(ctx context.Context, req protocol.IndexChangesRequest) (protocol.IndexChangesPage, error) {
+func (s *Service) IndexChanges(ctx context.Context, req protocol.IndexChangesRequest) (protocol.IndexChangesPage, error) {
 	if !req.Valid() {
 		return protocol.IndexChangesPage{}, ErrInvalid
 	}
@@ -209,7 +207,7 @@ func (s *Service) dataIndexChanges(ctx context.Context, req protocol.IndexChange
 
 // Page distinct endpoints, not individual field occurrences. The first edge
 // belongs to the collection. Reads and revision checks share one snapshot.
-func (s *Service) knowledgeEdges(ctx context.Context, req protocol.ResourceRelationRequest) (protocol.ResourceRelationPage, error) {
+func (s *Service) KnowledgeEdges(ctx context.Context, req protocol.ResourceRelationRequest) (protocol.ResourceRelationPage, error) {
 	ref := req.Source
 	page := protocol.ResourceRelationPage{Source: ref, Revision: req.Revision, Offset: req.Offset, Edges: []protocol.ResourceEdge{}}
 	if req.Offset < 0 || req.Offset >= protocol.MaxPagedResourceEdges || ref.Owner != RecordResourceOwner || !ref.Valid() {
@@ -286,51 +284,30 @@ func (s *Service) knowledgeEdges(ctx context.Context, req protocol.ResourceRelat
 	return page, nil
 }
 
-// RegisterKnowledge attaches Data to the existing resolver, indexing scheduler,
-// graph and content-approval policy. It creates no competing knowledge index.
-func (s *Service) RegisterKnowledge(scope *lifecycle.Scope, service *knowledge.Service) error {
-	owner, err := service.AttachPagedProvider(scope, RecordResourceOwner, func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
-		p, _, err := s.ResourceSnapshot(ctx, ref)
-		if errors.Is(err, ErrNotFound) {
-			return knowledge.Resource{}, knowledge.ErrNotFound
-		}
-		if err != nil {
-			return knowledge.Resource{}, knowledge.ErrUnavailable
-		}
-		return knowledge.Resource(p), nil
-	}, s.knowledgeEdges)
+func (s *Service) SearchContent(ctx context.Context, req protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent, error) {
+	p, text, err := s.ResourceSnapshot(ctx, req.Ref)
 	if err != nil {
-		return err
+		return protocol.ResourceSearchContent{}, err
 	}
-	if err := owner.AttachSearchContent(func(ctx context.Context, req protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent, error) {
-		p, text, err := s.ResourceSnapshot(ctx, req.Ref)
-		if err != nil {
-			return protocol.ResourceSearchContent{}, err
-		}
-		if p.Revision != req.Revision {
-			return protocol.ResourceSearchContent{}, ErrRevision
-		}
-		return protocol.ResourceSearchContent{Ref: req.Ref, Revision: req.Revision, Supported: true, Text: text, Partial: len(text) >= protocol.MaxSearchContentBytes}, nil
-	}); err != nil {
-		return err
+	if p.Revision != req.Revision {
+		return protocol.ResourceSearchContent{}, ErrRevision
 	}
-	if err := owner.AttachContent(func(ctx context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
-		result := protocol.ResourceContent{Version: req.Version, Ref: req.Ref, Revision: req.Revision, Fragments: make([]protocol.ResourceFragment, 0)}
-		if !req.Valid() || len(req.Dependencies) > 0 {
-			return result, ErrInvalid
-		}
-		p, text, err := s.ResourceSnapshot(ctx, req.Ref)
-		if err != nil {
-			return result, err
-		}
-		if p.Revision != req.Revision {
-			return result, ErrRevision
-		}
-		result.Supported = true
-		result.Fragments = append(result.Fragments, protocol.ResourceFragment{FragmentID: "properties", Kind: protocol.ResourceContentTextKind, Text: boundedDataText(text, req.MaxBytes), Partial: len(text) > req.MaxBytes, Heading: boundedDataText(p.Title, 256)})
-		return result, nil
-	}); err != nil {
-		return err
+	return protocol.ResourceSearchContent{Ref: req.Ref, Revision: req.Revision, Supported: true, Text: text, Partial: len(text) >= protocol.MaxSearchContentBytes}, nil
+}
+
+func (s *Service) ResourceContent(ctx context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+	result := protocol.ResourceContent{Version: req.Version, Ref: req.Ref, Revision: req.Revision, Fragments: make([]protocol.ResourceFragment, 0)}
+	if !req.Valid() || len(req.Dependencies) > 0 {
+		return result, ErrInvalid
 	}
-	return owner.AttachIndexChanges(s.dataIndexChanges)
+	p, text, err := s.ResourceSnapshot(ctx, req.Ref)
+	if err != nil {
+		return result, err
+	}
+	if p.Revision != req.Revision {
+		return result, ErrRevision
+	}
+	result.Supported = true
+	result.Fragments = append(result.Fragments, protocol.ResourceFragment{FragmentID: "properties", Kind: protocol.ResourceContentTextKind, Text: boundedDataText(text, req.MaxBytes), Partial: len(text) > req.MaxBytes, Heading: boundedDataText(p.Title, 256)})
+	return result, nil
 }

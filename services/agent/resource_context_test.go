@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 )
 
@@ -122,8 +123,15 @@ func TestResourceContextApprovalBinding(t *testing.T) {
 }
 
 func TestResourceContextNativeEgress(t *testing.T) {
-	service := knowledge.New(t.TempDir())
 	manager := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	catalog := data.New(t.TempDir())
+	service, err := knowledge.New(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Register(catalog.Definition()); err != nil {
+		t.Fatal(err)
+	}
 	if err := manager.Register(service.Definition()); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +148,7 @@ func TestResourceContextNativeEgress(t *testing.T) {
 	}
 	a, b, denied := ref("a"), ref("b"), ref("secret")
 	var forbidden atomic.Int32
-	_, err := service.AttachProvider(&lifecycle.Scope{}, a.Owner,
+	_, err = service.AttachProvider(&lifecycle.Scope{}, a.Owner,
 		func(_ context.Context, r protocol.ResourceRef) (knowledge.Resource, error) {
 			if r == denied {
 				forbidden.Add(1)

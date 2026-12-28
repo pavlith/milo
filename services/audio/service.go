@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/pavlith/milo/core/lifecycle"
+	"github.com/pavlith/milo/services/data/blob"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
 	"github.com/zalando/go-keyring"
@@ -38,13 +39,26 @@ type Service struct {
 	settingsMu                sync.Mutex
 }
 
-func New(prefs *settings.Service, tasks *task.Service, profile, data string) *Service {
-	return &Service{settings: prefs, tasks: tasks, models: newLocalModels(data), profile: profile, initial: defaults(),
-		clients: [2]*http.Client{transportClient(false), transportClient(true)}, slots: make(chan struct{}, 2)}
+func New(prefs *settings.Service, tasks *task.Service, profile string, files blob.Files) (*Service, error) {
+	if files != nil {
+		specs := make([]blob.Metadata, 0, len(modelCatalog))
+		for _, model := range modelCatalog {
+			specs = append(specs, model.metadata())
+		}
+		if err := files.Register(ID, specs...); err != nil {
+			return nil, err
+		}
+	}
+	return &Service{settings: prefs, tasks: tasks, models: newLocalModels(files), profile: profile, initial: defaults(),
+		clients: [2]*http.Client{transportClient(false), transportClient(true)}, slots: make(chan struct{}, 2)}, nil
 }
 
 func (s *Service) Definition() lifecycle.Definition {
-	return lifecycle.Definition{ID: ID, Dependencies: []string{settings.ID, task.ID}, Start: s.start, Stop: s.stop}
+	deps := []string{settings.ID, task.ID}
+	if s.models.files != nil {
+		deps = append(deps, "data")
+	}
+	return lifecycle.Definition{ID: ID, Dependencies: deps, Start: s.start, Stop: s.stop}
 }
 
 func (s *Service) start(_ context.Context, scope *lifecycle.Scope) error {

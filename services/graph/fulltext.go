@@ -9,6 +9,7 @@ import (
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data/native"
 )
 
 type SearchContentResolver func(context.Context, protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent, error)
@@ -78,7 +79,7 @@ func (s *Service) RefreshSearchContent(parent context.Context, ref protocol.Reso
 		return false, ErrUnavailable
 	}
 	err = owner.withStore(ctx, func(ctx context.Context, db *store) error {
-		updated, err := db.db.ExecContext(ctx, `UPDATE search_documents SET content=?,partial=?
+		updated, err := db.db.Write(ctx, native.Change{Resource: ref, Operation: "index"}, `UPDATE search_documents SET content=?,partial=?
  WHERE owner=? AND type=? AND id=? AND revision=? AND title=?`,
 			result.Text, result.Partial, ref.Owner, ref.Type, ref.ID, resource.Revision, resource.Title)
 		if err != nil {

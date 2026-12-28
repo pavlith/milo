@@ -33,7 +33,7 @@ remain pending; no native application behavior changes in this increment.
 ## K02 — native storage and provider leases
 
 Desktop registers Knowledge with its existing lifecycle manager when a host
-data directory is available. The database lives under
+data directory is available. Data opens the registered Graph schema before Knowledge starts. The database lives under
 `<data>/knowledge/knowledge.sqlite`. It reuses the existing SQLite driver,
 private file preparation, WAL and transactional schema migrations.
 Like other registered modules, startup fails on a storage initialization

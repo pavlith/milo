@@ -29,14 +29,14 @@ func snapshotDialog(store *data.Service) func(context.Context, string) (*data.Sn
 		dialogs := application.Get().Dialog
 		switch op {
 		case "snapshot.save":
-			target, err := dialogs.SaveFile().SetFilename("milo-data.sqlite").PromptForSingleSelection()
+			target, err := dialogs.SaveFile().SetFilename("milo-data.zip").PromptForSingleSelection()
 			if err != nil || target == "" {
 				return nil, err
 			}
 			result, err := store.Backup(ctx, target)
 			return &result, err
 		case "snapshot.preview":
-			file, err := dialogs.OpenFile().CanChooseFiles(true).AddFilter("SQLite", "*.sqlite").PromptForSingleSelection()
+			file, err := dialogs.OpenFile().CanChooseFiles(true).AddFilter("Milo Data", "*.zip").PromptForSingleSelection()
 			if err != nil || file == "" {
 				return nil, err
 			}

@@ -15,13 +15,21 @@ import (
 	taskbackend "github.com/pavlith/milo/plugins/project/backend"
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 func TestAgentContextWithTaskAndDriveProviders(t *testing.T) {
 	ctx := t.Context()
-	svc := knowledge.New(t.TempDir())
 	manager := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	catalog := data.New(t.TempDir())
+	svc, err := knowledge.New(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Register(catalog.Definition()); err != nil {
+		t.Fatal(err)
+	}
 	check := func(err error) {
 		t.Helper()
 		if err != nil {

@@ -76,8 +76,10 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 		if !filepath.IsAbs(paths.Data) {
 			return nil, errors.New("system data path must be absolute")
 		}
-		catalog = data.New(filepath.Join(paths.Data, "data"), func() { dispatch(DataEvent, true) })
-		if err := manager.Register(catalog.Definition()); err != nil {
+		catalog = data.New(paths.Data, func() { dispatch(DataEvent, true) })
+		definition := catalog.Definition()
+		definition.Dependencies = []string{settings.ID}
+		if err := manager.Register(definition); err != nil {
 			return nil, err
 		}
 	}

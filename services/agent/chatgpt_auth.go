@@ -18,12 +18,10 @@ import (
  "net/url"
  "os"
  "os/exec"
- "path/filepath"
  "strings"
  "sync"
  "time"
 
- "github.com/google/uuid"
 )
 
 const issuer = "https://auth.openai.com"
@@ -54,46 +52,10 @@ type accountFile struct {
  HostID string `json:"hostId"`
  Accounts []account `json:"accounts"`
 }
-type accountStore struct {
- directory string
- client *http.Client
-}
 type accountSummary struct {
  ClientID string `json:"clientId"`
  Email string `json:"email"`
  Connected bool `json:"connected"`
-}
-func (s *accountStore) path() string { return filepath.Join(s.directory, "ai-chatgpt", "accounts.json") }
-func (s *accountStore) load() (accountFile,error) {
- var f accountFile
- path := s.path()
- info,err := os.Lstat(path)
- if errors.Is(err,os.ErrNotExist) {
-  f.HostID = "urn:uuid:"+uuid.NewString()
-  f.Accounts = []account{}
-  return f,s.save(f)
- }
- if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() & 0077 != 0 || info.Size() > 2<<20 { return f,errAuth }
- data,err := os.ReadFile(path)
- if err != nil || json.Unmarshal(data,&f) != nil || !strings.HasPrefix(f.HostID,"urn:uuid:") || len(f.Accounts)>32 { return f,errAuth }
- if _,err:=uuid.Parse(strings.TrimPrefix(f.HostID,"urn:uuid:")); err!=nil { return f,errAuth }
- return f,nil
-}
-func (s *accountStore) save(f accountFile) error {
- dir := filepath.Dir(s.path())
- if os.MkdirAll(dir,0700)!=nil { return errAuth }
- info,err:=os.Lstat(dir)
- if err!=nil || !info.IsDir() || info.Mode().Perm() & 0077 != 0 { return errAuth }
- data,err:=json.Marshal(f)
- if err!=nil || len(data)>2<<20 { return errAuth }
- file,err:=os.CreateTemp(dir,".accounts-*")
- if err!=nil { return errAuth }
- defer os.Remove(file.Name())
- _,err=file.Write(data)
- if err==nil { err=file.Sync() }
- closeErr:=file.Close()
- if err!=nil || closeErr!=nil || os.Rename(file.Name(),s.path())!=nil { return errAuth }
- return nil
 }
 func (f accountFile) index(id string) int {
  for i,a:=range f.Accounts { if a.ClientID==id {return i} }
@@ -113,7 +75,7 @@ func randomValue() (string,error) {
  if _,err:=rand.Read(b[:]);err!=nil {return "",errAuth}
  return base64.RawURLEncoding.EncodeToString(b[:]),nil
 }
-func (s *accountStore) request(ctx context.Context, method, endpoint string, form url.Values, bearer string, out any) error {
+func (s *Accounts) request(ctx context.Context, method, endpoint string, form url.Values, bearer string, out any) error {
  var body io.Reader
  if form!=nil {body=strings.NewReader(form.Encode())}
  req,err:=http.NewRequestWithContext(ctx,method,endpoint,body)
@@ -134,7 +96,7 @@ type discovery struct {
  JWKS string `json:"jwks_uri"`
  Revoke string `json:"revocation_endpoint"`
 }
-func (s *accountStore) discovery(ctx context.Context) (discovery,error) {
+func (s *Accounts) discovery(ctx context.Context) (discovery,error) {
  var d discovery
  err:=s.request(ctx,"GET",issuer+"/.well-known/openid-configuration",nil,"",&d)
  if err!=nil || d.Issuer!=issuer || d.JWKS!=issuer+"/.well-known/jwks.json" ||
@@ -198,7 +160,7 @@ func (w *Workbench) ChatGPTAccounts(ctx context.Context) (string,error) {
  if w.accounts==nil {return "[]",nil}
  s:=w.accounts
  unlock,err:=s.lock(ctx);if err!=nil{return "",err};defer unlock()
- f,err:=s.load();if err!=nil{return "",err}
+ f,err:=s.load(ctx);if err!=nil{return "",err}
  result:=make([]accountSummary,0,len(f.Accounts))
  for _,a:=range f.Accounts {result=append(result,accountSummary{a.ClientID,a.Email,validTokens(a.Tokens)})}
  data,err:=json.Marshal(result);return string(data),err
@@ -208,7 +170,7 @@ func (w *Workbench) ChatGPTSignIn(ctx context.Context, clientID string) (string,
  s:=w.accounts
  ctx,cancel:=context.WithTimeout(ctx,5*time.Minute);defer cancel()
  unlock,err:=s.lock(ctx);if err!=nil{return "",err};defer unlock()
- f,err:=s.load();if err!=nil{return "",err}
+ f,err:=s.load(ctx);if err!=nil{return "",err}
  index:=f.index(clientID)
  if clientID!="" && index<0 {return "",errAuth}
  if clientID=="" && len(f.Accounts)>=32 {return "",errAuth}
@@ -266,12 +228,12 @@ func (w *Workbench) ChatGPTSignIn(ctx context.Context, clientID string) (string,
  a:=account{ClientID:clientID,Subject:id.Subject,Email:id.Email,Tokens:token,Expiry:time.Now().Add(time.Duration(token.Expires)*time.Second)}
  if index<0 {f.Accounts=append(f.Accounts,a)} else {f.Accounts[index]=a}
  if ctx.Err()!=nil{return "",ctx.Err()}
- if s.save(f)!=nil{return "",errAuth}
+ if s.save(ctx,f)!=nil{return "",errAuth}
  return clientID,nil
 }
-func (s *accountStore) access(ctx context.Context, clientID string) (string,error) {
+func (s *Accounts) access(ctx context.Context, clientID string) (string,error) {
  unlock,err:=s.lock(ctx);if err!=nil{return "",err};defer unlock()
- f,err:=s.load();if err!=nil{return "",err}
+ f,err:=s.load(ctx);if err!=nil{return "",err}
  i:=f.index(clientID)
  if i<0 || !validTokens(f.Accounts[i].Tokens){return "",errConsent}
  a:=f.Accounts[i]
@@ -284,14 +246,14 @@ func (s *accountStore) access(ctx context.Context, clientID string) (string,erro
  if !validTokens(token) {return "",errConsent}
  a.Tokens=token;a.Expiry=time.Now().Add(time.Duration(token.Expires)*time.Second)
  f.Accounts[i]=a
- if s.save(f)!=nil{return "",errAuth}
+ if s.save(ctx,f)!=nil{return "",errAuth}
  return a.Tokens.Access,nil
 }
 func (w *Workbench) ChatGPTSignOut(ctx context.Context, clientID string) (bool,error) {
  if w.accounts==nil{return false,errConfig}
  s:=w.accounts
  unlock,err:=s.lock(ctx);if err!=nil{return false,err};defer unlock()
- f,err:=s.load();if err!=nil{return false,err}
+ f,err:=s.load(ctx);if err!=nil{return false,err}
  i:=f.index(clientID);if i<0{return false,errAuth}
  a:=f.Accounts[i];revoked:=a.Tokens.Refresh==""
  if !revoked {
@@ -299,7 +261,7 @@ func (w *Workbench) ChatGPTSignOut(ctx context.Context, clientID string) (bool,e
   if e==nil {revoked=s.request(ctx,"POST",d.Revoke,url.Values{"token":{a.Tokens.Refresh},"token_type_hint":{"refresh_token"},"client_id":{clientID}},"",nil)==nil}
  }
  a.Tokens=tokens{};a.Expiry=time.Time{};f.Accounts[i]=a
- if s.save(f)!=nil{return false,errAuth}
+ if s.save(ctx,f)!=nil{return false,errAuth}
  return revoked,nil
 }
 type subscriptionModel struct {Slug string `json:"slug"`; Name string `json:"display_name"`; Visibility string `json:"visibility"`}
