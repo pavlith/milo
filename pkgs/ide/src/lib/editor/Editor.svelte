@@ -15,7 +15,6 @@
             if (cancelled) return;
         instance = monaco.editor.create(host, {
             model: null,
-            automaticLayout: true,
             padding: { top: 14 },
             scrollBeyondLastLine: false,
             fontFamily: "'JetBrains Mono', 'DejaVu Sans Mono', monospace",
@@ -35,6 +34,21 @@
                 editors.instances.delete(group);
                 instance.dispose();
             }
+        };
+    });
+    $effect(() => {
+        const instance = editor;
+        if (!instance) return;
+        // Monaco's synchronous automatic layout can resize other observed panes mid-delivery.
+        let frame = 0;
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => instance.layout());
+        });
+        observer.observe(host);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
         };
     });
     $effect(() => {

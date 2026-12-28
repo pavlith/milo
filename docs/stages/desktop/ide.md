@@ -24,6 +24,19 @@ packaged Contacts frontend verified restoration of scroll and reuse of the docum
 The browser suite still emitted ResizeObserver loop warnings. The Vite-backed
 native run failed to import a module, so native acceptance used the built assets.
 
+### Follow-up on resize notifications and Vite startup
+
+The file editor schedules Monaco layout on the next animation frame and cancels
+pending work on teardown. Full Workbench browser tests capture window-level
+ResizeObserver errors during mode and panel changes. All 16 Chromium scenarios
+passed without observer loops. IDE and frontend checks, 97 IDE tests, 486 frontend
+tests and localization validation passed.
+
+The Linux X11 development binary reached Workbench readiness with a separately
+started Vite server on both warm and forced cold starts using temporary profiles.
+The cold start included six packaged plugins. The previous module import failure
+did not recur. The full Wails dev launcher remains unverified.
+
 ## Current handoff — IDE25 consolidation and release hardening
 
 Baseline: `acf56bf8` on `dev`, refreshed before editing with a clean tree.

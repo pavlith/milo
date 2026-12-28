@@ -1,4 +1,27 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+declare global {
+    interface Window {
+        reportResizeLoop(message: string): Promise<void>;
+    }
+}
+
+async function openFullWorkbench(page: Page) {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    // Chromium reports observer loops as window errors without a Playwright pageerror.
+    await page.exposeFunction('reportResizeLoop', (message: string) => {
+        errors.push(message);
+    });
+    await page.addInitScript(() => {
+        window.addEventListener('error', event => {
+            if (event.message?.startsWith('ResizeObserver loop'))
+                void window.reportResizeLoop(event.message);
+        });
+    });
+    await page.goto('/tests/browser/full.html');
+    return errors;
+}
 
 test('standalone runtime renders nested groups, measured sizes and mounted maximized drafts', async ({
     page,
@@ -39,9 +62,7 @@ test('standalone runtime renders nested groups, measured sizes and mounted maxim
 test('complete file host retains editors through modes and dispatches the canonical palette', async ({
     page,
 }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto('/tests/browser/full.html');
+    const errors = await openFullWorkbench(page);
     const host = page.getByRole('region', { name: 'Full workbench fixture' });
     const other = page.getByRole('application', { name: 'Other workbench' });
     const shell = page.getByRole('application', { name: 'Full workbench' });
@@ -78,9 +99,7 @@ test('complete file host retains editors through modes and dispatches the canoni
 test('contribution host retains view drafts and persisted visibility on the same renderer', async ({
     page,
 }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto('/tests/browser/full.html');
+    const errors = await openFullWorkbench(page);
     const host = page.getByRole('region', { name: 'Contribution fixture' });
     await host.getByRole('button', { name: 'Files', exact: true }).click();
     const primary = host.locator('[data-region="primary"]');
@@ -130,9 +149,7 @@ test('shared tree selects visible ranges by keyboard and restores focus after in
 test('standalone renders direct runtime contributions, shares sidebar navigation and keeps hosts isolated', async ({
     page,
 }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto('/tests/browser/full.html');
+    const errors = await openFullWorkbench(page);
     const fixture = page.getByRole('region', { name: 'Full workbench fixture' });
     const first = page.getByRole('application', { name: 'Full workbench' });
     const second = page.getByRole('application', { name: 'Other workbench' });
