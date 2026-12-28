@@ -239,6 +239,12 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			(item.Region != "secondary" || item.Activity != "" || item.Movable) {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
 		}
+		if item.Retention != "" && item.Retention != "persistent" && item.Retention != "recreatable" {
+			return fmt.Errorf("invalid view retention: %s", item.ID)
+		}
+		if item.Navigation != nil && item.Retention == "recreatable" {
+			return fmt.Errorf("navigation view cannot declare recreatable retention: %s", item.ID)
+		}
 		views[item.ID] = item
 		if nav := item.Navigation; nav != nil {
 			definition := actions[nav.Action]
