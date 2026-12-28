@@ -129,3 +129,35 @@ test("sidebar binds both refresh sources and returns explicit refresh completion
     assert.equal(explicit, undefined);
     assert.equal(changed, undefined);
 });
+
+test("eviction flush refuses uninitialized state and republishes unchanged navigation", () => {
+    const initial = sidebarStateJSON({ selected: "all", expanded: ["groups"], scrollTop: 42 });
+    const writes = [];
+    const sidebar = createSidebarPresentation(initial, (value) => writes.push(value));
+    assert.equal(sidebar.flush(), false);
+    sidebar.save({ selected: "all", expanded: ["groups"] });
+    assert.equal(writes.length, 0);
+    assert.equal(sidebar.flush({ scrollTop: 0 }), true);
+    assert.equal(writes[0], initial);
+    const viewport = { scrollTop: 0 };
+    sidebar.restore(viewport);
+    viewport.scrollTop = 73;
+    assert.equal(sidebar.flush(viewport), true);
+    assert.equal(readSidebarState(writes.at(-1)).scrollTop, 73);
+    assert.deepEqual(readSidebarState(writes.at(-1)).expanded, ["groups"]);
+});
+
+test("eviction flush propagates failed state writes and permits retry", () => {
+    let fail = false;
+    const writes = [];
+    const sidebar = createSidebarPresentation(undefined, (value) => {
+        if (fail) throw new Error("write failed");
+        writes.push(value);
+    });
+    sidebar.save({ selected: "all", expanded: [] });
+    fail = true;
+    assert.throws(() => sidebar.flush(), /write failed/);
+    fail = false;
+    assert.equal(sidebar.flush(), true);
+    assert.equal(writes.length, 2);
+});
