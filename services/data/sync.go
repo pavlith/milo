@@ -9,9 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/pavlith/milo/sdk/go/local"
 
 	"github.com/google/uuid"
+	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -160,7 +160,9 @@ func (j *syncTransaction) commit(ctx context.Context, tx *sql.Tx) error {
 	if len(raw) > maxSyncBytes-1024 {
 		return ErrRecordSize
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO data_sync_journal(transaction_id,payload) VALUES(?,?)", j.ID, raw)
+	_, err = tx.ExecContext(ctx, `INSERT INTO data_sync_journal(sequence,transaction_id,payload)
+        SELECT max(acknowledged, COALESCE((SELECT max(sequence) FROM data_sync_journal),0))+1, ?, ?
+        FROM data_sync_peers WHERE slot=1`, j.ID, raw)
 	return err
 }
 
@@ -257,6 +259,9 @@ func (s *Service) ImportRecords(ctx context.Context, p SyncPair, wire []byte) er
 		}
 		if packet.Ack > ack {
 			if _, err := tx.ExecContext(ctx, "UPDATE data_sync_peers SET acknowledged=? WHERE slot=1", packet.Ack); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "DELETE FROM data_sync_journal WHERE sequence<=?", packet.Ack); err != nil {
 				return err
 			}
 		}

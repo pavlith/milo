@@ -3,6 +3,8 @@ package data
 import (
 	"crypto/rand"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -58,6 +60,28 @@ func TestRecordSyncIndependentProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ = startService(t, filepath.Join(root, "b"))
+	// Losing the first response after the peer has committed must not replay
+	// the mutation. Keep the two SQLite profiles and transport independent.
+	handler := b.RecordSyncHandler(pb)
+	endpoint := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/lost" {
+			handler.ServeHTTP(httptest.NewRecorder(), r)
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(endpoint.Close)
+	if err := a.ExchangeRecords(ctx, pa, endpoint.URL+"/lost", endpoint.Client()); err == nil {
+		t.Fatal("expected a lost response")
+	}
+	if err := a.ExchangeRecords(ctx, pa, endpoint.URL, endpoint.Client()); err != nil {
+		t.Fatal(err)
+	}
+	var queued int
+	if err := a.db.QueryRowContext(ctx, "SELECT count(*) FROM data_sync_journal").Scan(&queued); err != nil || queued != 0 {
+		t.Fatal(queued, err)
+	}
 	for range 2 {
 		if err := b.ImportRecords(ctx, pb, wire); err != nil {
 			t.Fatal(err)
