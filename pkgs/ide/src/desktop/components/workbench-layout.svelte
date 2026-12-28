@@ -91,12 +91,22 @@
         const active = activity ? activityKey(activity) : undefined;
         const eligible = available.map((entry) => ({
             id: activityKey(entry),
+            views: sidebars.primary.get(entry.id) ?? [],
             recreatable: (sidebars.primary.get(entry.id) ?? []).every(
                 (view) => view.kind !== 'custom' || view.retention === 'recreatable'
             ),
         }));
         const keys = new Set(eligible.map(({ id }) => id));
         let timer: ReturnType<typeof setTimeout> | undefined;
+        const canEvict = (entry: typeof eligible[number]) => {
+            try {
+                return entry.views.every((view) =>
+                    view.kind !== 'custom' || !view.canEvict || view.canEvict() === true
+                );
+            } catch {
+                return false;
+            }
+        };
         const prune = () => {
             const now = Date.now();
             const current = untrack(() => visitedPrimary);
@@ -110,8 +120,11 @@
             }
             const cached = eligible.filter(({ id }) => next.has(id)).map((entry) => ({
                 ...entry, active: entry.id === active, lastUsedAt: lastUsed.get(entry.id) ?? now,
+                protected: entry.id === active || !entry.recreatable || !canEvict(entry),
             }));
             for (const id of planSurfaceEvictions(cached, now)) {
+                const candidate = cached.find((entry) => entry.id === id);
+                if (!candidate || !canEvict(candidate)) continue;
                 next.delete(id);
                 lastUsed.delete(id);
             }
@@ -119,7 +132,7 @@
                 visitedPrimary = next;
             const deadlines = cached.filter((entry) => next.has(entry.id) && !entry.active && entry.recreatable)
                 .map((entry) => entry.lastUsedAt + defaultSurfaceCachePolicy.idleTimeoutMs);
-            if (deadlines.length) timer = setTimeout(prune, Math.max(1, Math.min(...deadlines) - now));
+            if (deadlines.length) timer = setTimeout(prune, Math.max(30_000, Math.min(...deadlines) - now));
         };
         prune();
         return () => clearTimeout(timer);
