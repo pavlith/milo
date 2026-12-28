@@ -11,7 +11,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/pavlith/milo/services/data/blob"
 	"github.com/pavlith/milo/services/data/native"
@@ -20,6 +22,10 @@ import (
 type SnapshotInfo struct {
 	Version     int
 	Collections int
+	Scope       string
+	Created     time.Time
+	Databases   []string
+	Bytes       int64
 }
 
 type snapshotEntry struct {
@@ -31,10 +37,15 @@ type snapshotEntry struct {
 }
 
 type manifest struct {
-	Format int
-	Files  []snapshotEntry
+	Format  int
+	Scope   string
+	Created time.Time
+	Files   []snapshotEntry
 }
 
+const snapshotScope = "managed-data"
+const maxSnapshotBytes = 32 << 30
+const maxSnapshotEntries = 4096
 const catalogPath = "data/data.sqlite"
 const modelPrefix = "audio/models/"
 
@@ -56,15 +67,12 @@ func (r *contextReader) Read(p []byte) (int, error) {
 	return r.src.Read(p)
 }
 
-// Backup freezes Data writers across the SQLite snapshots and file streams.
+// Backup pauses managed writers for SQLite copies and blob descriptor capture.
 // The archive is published only after every entry and the manifest are durable.
 func (s *Service) Backup(ctx context.Context, path string) (SnapshotInfo, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+
 	var info SnapshotInfo
-	if !s.running() {
-		return info, ErrUnavailable
-	}
+
 	if !filepath.IsAbs(path) {
 		return info, ErrInvalid
 	}
@@ -83,7 +91,21 @@ func (s *Service) Backup(ctx context.Context, path string) (SnapshotInfo, error)
 	}
 	defer file.Close()
 	archive := zip.NewWriter(file)
-	m := manifest{Format: 1}
+	m := manifest{Format: 2, Scope: snapshotScope}
+	type stagedFile struct {
+		name, owner string
+		model       blob.Metadata
+		file        *os.File
+	}
+	var staged []stagedFile
+	defer func() {
+		for _, item := range staged {
+			if item.file != nil {
+				item.file.Close()
+			}
+		}
+	}()
+
 	add := func(name string, src io.Reader, version int) error {
 		dst, err := archive.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store})
 		if err != nil {
@@ -97,46 +119,78 @@ func (s *Service) Backup(ctx context.Context, path string) (SnapshotInfo, error)
 		m.Files = append(m.Files, entry)
 		return nil
 	}
-	capture := func(name string, db *sql.DB) error {
-		snapshot := filepath.Join(stage, name+".sqlite")
-		if err := native.Copy(ctx, db, snapshot); err != nil {
+	// Keep the catalog and native writers paused through the instant the
+	// immutable blob descriptors are acquired. Validate and pack after release.
+	err = func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.running() {
+			return ErrUnavailable
+		}
+		boundary, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		capture := func(name, owner string, db *sql.DB) error {
+			if err := native.Copy(boundary, db, filepath.Join(stage, name+".sqlite")); err != nil {
+				return err
+			}
+			staged = append(staged, stagedFile{name: name, owner: owner})
+			return nil
+		}
+		if err := capture("data", catalogSchema.Owner, s.db); err != nil {
 			return err
 		}
-		version, err := inspectDatabase(ctx, snapshot, name, &info)
-		if err != nil {
-			return err
-		}
-		src, err := os.Open(snapshot)
-		if err != nil {
-			return err
-		}
-		defer src.Close()
-		return add(name+"/"+name+".sqlite", src, version)
-	}
-	if err := capture("data", s.db); err != nil {
-		return info, err
-	}
-	if err := s.registry.Snapshot(capture); err != nil {
-		return info, err
-	}
-	if err := s.blobs.Snapshot(func(owner string, meta blob.Metadata, f *os.File) error {
-		if err := add(modelPrefix+meta.ID, f, 0); err != nil {
-			return err
-		}
-		entry := &m.Files[len(m.Files)-1]
-		if entry.Size != meta.Size || entry.SHA256 != meta.SHA256 {
-			return blob.ErrIntegrity
-		}
-		entry.Owner, entry.MIME = owner, meta.MIME
-		return nil
-	}); err != nil {
-		return info, err
-	}
-	dst, err := archive.Create("manifest.json")
+		return s.registry.Snapshot(capture, func() error {
+			return s.blobs.Snapshot(func(owner string, meta blob.Metadata, f *os.File) error {
+				staged = append(staged, stagedFile{name: modelPrefix + meta.ID, owner: owner, model: meta, file: f})
+				return boundary.Err()
+			})
+		})
+	}()
 	if err != nil {
 		return info, err
 	}
-	if err := json.NewEncoder(dst).Encode(m); err != nil {
+	m.Created = time.Now().UTC()
+	if len(staged) > maxSnapshotEntries {
+		return info, ErrInvalid
+	}
+	for _, item := range staged {
+		if item.file != nil {
+			if err := add(item.name, item.file, 0); err != nil {
+				return info, err
+			}
+			entry := &m.Files[len(m.Files)-1]
+			if entry.Size != item.model.Size || entry.SHA256 != item.model.SHA256 {
+				return info, blob.ErrIntegrity
+			}
+			entry.Owner, entry.MIME = item.owner, item.model.MIME
+			continue
+		}
+		snapshot := filepath.Join(stage, item.name+".sqlite")
+		version, err := inspectDatabase(ctx, snapshot, item.name, item.owner, &info)
+		if err != nil {
+			return info, err
+		}
+		src, err := os.Open(snapshot)
+		if err != nil {
+			return info, err
+		}
+		if err := errors.Join(add(item.name+"/"+item.name+".sqlite", src, version), src.Close()); err != nil {
+			return info, err
+		}
+		m.Files[len(m.Files)-1].Owner = item.owner
+	}
+	if err := m.describe(&info); err != nil {
+		return info, err
+	}
+	dst, err := archive.CreateHeader(&zip.FileHeader{Name: "manifest.json", Method: zip.Store})
+	if err != nil {
+		return info, err
+	}
+	raw, err := json.Marshal(m)
+	if err != nil || len(raw) > 1<<20 {
+		return info, ErrInvalid
+	}
+	if _, err := dst.Write(raw); err != nil {
 		return info, err
 	}
 	if err := archive.Close(); err != nil {
@@ -148,7 +202,7 @@ func (s *Service) Backup(ctx context.Context, path string) (SnapshotInfo, error)
 	return info, os.Link(tmp, path)
 }
 
-func inspectDatabase(ctx context.Context, path, name string, info *SnapshotInfo) (int, error) {
+func inspectDatabase(ctx context.Context, path, name, owner string, info *SnapshotInfo) (int, error) {
 	db, err := native.OpenSnapshot(path)
 	if err != nil {
 		return 0, err
@@ -167,18 +221,19 @@ func inspectDatabase(ctx context.Context, path, name string, info *SnapshotInfo)
 	if err := native.Check(ctx, db); err != nil {
 		return 0, err
 	}
+	var valid bool
+	if err := db.QueryRowContext(ctx, "SELECT count(*)=? AND min(version)=1 AND max(version)=? AND sum(namespace=? AND owner=?)=count(*) FROM native_history", version, version, name, owner).Scan(&valid); err != nil {
+		return 0, err
+	}
+	if !valid {
+		return 0, ErrInvalid
+	}
 	if name == "data" {
-		if version != catalogSchema.Version() {
+		if owner != catalogSchema.Owner || version != catalogSchema.Version() {
 			return 0, ErrInvalid
 		}
 		info.Version = version
 		err = db.QueryRowContext(ctx, "SELECT count(*) FROM data_collections").Scan(&info.Collections)
-	} else {
-		var valid bool
-		err = db.QueryRowContext(ctx, "SELECT count(*)=? AND min(version)=1 AND max(version)=? AND sum(namespace=?)=count(*) FROM native_history", version, version, name).Scan(&valid)
-		if err == nil && !valid {
-			return 0, ErrInvalid
-		}
 	}
 	return version, err
 }
@@ -228,9 +283,12 @@ func extractSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error
 		return info, err
 	}
 	defer archive.Close()
+	if len(archive.File) > maxSnapshotEntries+1 || stat.Size() > maxSnapshotBytes+(4<<20) {
+		return info, ErrInvalid
+	}
 	files := map[string]*zip.File{}
 	for _, f := range archive.File {
-		if files[f.Name] != nil || !f.Mode().IsRegular() {
+		if files[f.Name] != nil || !f.Mode().IsRegular() || f.Method != zip.Store || f.CompressedSize64 != f.UncompressedSize64 {
 			return info, ErrInvalid
 		}
 		files[f.Name] = f
@@ -246,8 +304,11 @@ func extractSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error
 	raw, err := io.ReadAll(io.LimitReader(src, 1<<20))
 	src.Close()
 	var m manifest
-	if err != nil || json.Unmarshal(raw, &m) != nil || m.Format != 1 || len(m.Files) != len(files)-1 || files[catalogPath] == nil {
+	if err != nil || json.Unmarshal(raw, &m) != nil || len(m.Files) != len(files)-1 || files[catalogPath] == nil {
 		return info, ErrInvalid
+	}
+	if err := m.describe(&info); err != nil {
+		return info, err
 	}
 	delete(files, "manifest.json")
 	for _, entry := range m.Files {
@@ -273,7 +334,7 @@ func extractSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error
 			return info, err
 		}
 		if entry.Version != 0 {
-			version, err := inspectDatabase(ctx, target, name, &info)
+			version, err := inspectDatabase(ctx, target, name, entry.Owner, &info)
 			if err != nil {
 				return info, err
 			}
@@ -298,12 +359,30 @@ func extractFile(ctx context.Context, f *zip.File, target string, expected snaps
 	if err != nil {
 		return err
 	}
-	actual, err := transferSnapshot(ctx, dst, src)
+	actual, err := transferSnapshot(ctx, dst, io.LimitReader(src, expected.Size+1))
 	if err := errors.Join(err, dst.Close()); err != nil {
 		return err
 	}
 	if actual.Size != expected.Size || actual.SHA256 != expected.SHA256 {
 		return ErrInvalid
 	}
+	return nil
+}
+
+func (m manifest) describe(info *SnapshotInfo) error {
+	if m.Format != 2 || m.Scope != snapshotScope || m.Created.IsZero() {
+		return ErrInvalid
+	}
+	info.Scope, info.Created = m.Scope, m.Created
+	for _, entry := range m.Files {
+		if entry.Size < 0 || entry.Size > maxSnapshotBytes-info.Bytes || entry.Owner == "" {
+			return ErrInvalid
+		}
+		info.Bytes += entry.Size
+		if entry.Version > 0 {
+			info.Databases = append(info.Databases, strings.SplitN(entry.Path, "/", 2)[0])
+		}
+	}
+	sort.Strings(info.Databases)
 	return nil
 }

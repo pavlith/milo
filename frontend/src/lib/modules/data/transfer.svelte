@@ -43,6 +43,7 @@
                 if (!info) return;
                 restore = op === "preview";
                 status = (ru ? "Коллекций " : "Collections ") + info.Collections + " · v" + info.Version;
+                status += " · " + info.Databases.join(", ") + " · " + new Date(info.Created).toLocaleString(ru ? "ru" : "en");
                 if (op === "restore") status += ru ? " · Восстановлено в milo-restored-data" : " · Restored to milo-restored-data";
                 if (op === "save") status += ru ? " · Копия сохранена" : " · Backup saved";
             }
@@ -72,7 +73,7 @@
         <Button size="sm" disabled={!!pending || !payload} onclick={() => run("import")}>
             {summary ? (ru ? "Подтвердить импорт" : "Confirm import") : (ru ? "Проверить пакет" : "Preview package")}
         </Button>
-        <p>{ru ? "Копия SQLite включает всех владельцев Data. Выберите новое имя файла. Восстанавливайте только доверенные копии в новую папку milo-restored-data." : "SQLite backups include all Data owners. Choose a new filename. Restore only trusted snapshots into a new milo-restored-data folder."}</p>
+        <p>{ru ? "Снимок Data включает управляемые базы и модели. Настройки, секреты и внешние хранилища исключены. Выберите новое имя файла. Восстанавливайте только доверенные копии в новую папку milo-restored-data." : "Data snapshots include managed databases and models. Settings, secrets and external storage are excluded. Choose a new filename. Restore only trusted snapshots into a new milo-restored-data folder."}</p>
         <Button size="sm" variant="outline" disabled={!!pending} onclick={() => run("save")}>{ru ? "Сохранить копию" : "Save backup"}</Button>
         <Button size="sm" variant="outline" disabled={!!pending} onclick={() => run(restore ? "restore" : "preview")}>
             {restore ? (ru ? "Выбрать папку и восстановить" : "Choose folder and restore") : (ru ? "Проверить копию" : "Inspect backup")}

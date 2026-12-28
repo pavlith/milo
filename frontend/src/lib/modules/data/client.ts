@@ -11,7 +11,7 @@ export const catalogRevision = writable(0);
 export const invalidateDataCatalog = () => catalogRevision.update((n) => n + 1);
 
 export function snapshot(operation: "save" | "preview" | "restore", signal: AbortSignal) {
-    return call<{ Version: number; Collections: number } | null>(
+    return call<{ Version: number; Collections: number; Databases: string[]; Created: string; Bytes: number } | null>(
         "data.store.write", { operation: "snapshot." + operation, input: {} }, signal
     );
 }

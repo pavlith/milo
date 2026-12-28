@@ -266,7 +266,8 @@ func (s *Store) Snapshot(run func(string, Metadata, *os.File) error) error {
 		if err != nil {
 			return err
 		}
-		if err := errors.Join(run(s.owner, m, file), file.Close()); err != nil {
+		// Transfer the descriptor to the caller so packaging can run after unlocking.
+		if err := run(s.owner, m, file); err != nil {
 			return err
 		}
 	}

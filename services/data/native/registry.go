@@ -290,18 +290,18 @@ func (repo *Repository) QueryRowContext(ctx context.Context, q string, args ...a
 }
 
 // Snapshot excludes new native mutations while the host captures all stores.
-func (r *Registry) Snapshot(run func(string, *sql.DB) error) error {
+func (r *Registry) Snapshot(run func(string, string, *sql.DB) error, finish func() error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.started {
 		return ErrUnavailable
 	}
 	for name, repo := range r.entries {
-		if err := run(name, repo.db); err != nil {
+		if err := run(name, repo.schema.Owner, repo.db); err != nil {
 			return err
 		}
 	}
-	return nil
+	return finish()
 }
 
 func BackupVersion(ctx context.Context, db *sql.DB, root, name string, version int) error {
