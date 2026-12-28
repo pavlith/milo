@@ -89,6 +89,8 @@ export type ComponentView = ViewEntry & {
     refresh?: ViewRefresh;
     /** Opt in only when all local state can be restored after unmount. */
     retention?: "persistent" | "recreatable";
+    /** Optional synchronous veto checked immediately before eviction. */
+    canEvict?: () => boolean;
     /** Fill available sidebar height when expanded (e.g. a chat transcript). */
     fill?: boolean;
 } & ViewPlacement & ViewProvider;
@@ -179,6 +181,7 @@ type RuntimeKey =
     | "load"
     | "pressed"
     | "describe"
+    | "canEvict"
     | "canRestore"
     | "createSession"
     | "visible"
@@ -405,6 +408,7 @@ export class ContributionRegistry {
             icon: runtime.icon,
             when: runtime.when,
             refresh: 'refresh' in runtime ? runtime.refresh : undefined,
+            canEvict: 'canEvict' in runtime ? runtime.canEvict : undefined,
         };
     }
 
