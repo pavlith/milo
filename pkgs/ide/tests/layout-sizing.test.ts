@@ -78,3 +78,20 @@ it('resizes the actual nested editor root and changes direction through EditorMa
     expect(bench.groups).toHaveLength(3);
     await Promise.all([bench.disposeRegistrations(), restored.disposeRegistrations()]);
 });
+
+
+it('flush does not persist transient mounted pane sizes in Focus or Zen mode', async () => {
+    const { WorkbenchState } = await import('../src/lib/workbench/state.svelte');
+    const bench = new WorkbenchState({ name: 'Modes', files: [] });
+    bench.layout.setPaneSize(['30%', '70%', '0%']);
+    const before = bench.layout.snapshot();
+    bench.layout.outer = { getLayout: () => [0, 100, 0] } as NonNullable<typeof bench.layout.outer>;
+    bench.layout.outerElement = { clientWidth: 1000 } as HTMLElement;
+    for (const mode of ['focus', 'zen'] as const) {
+        bench.layout.mode = mode;
+        bench.layout.captureSizes('workbench', ['primary-sidebar', 'main', 'secondary-sidebar'], [0, 100, 0], 1000);
+        expect(await bench.layout.flush()).toBe(true);
+        expect(bench.layout.snapshot()).toEqual(before);
+    }
+    await bench.disposeRegistrations();
+});

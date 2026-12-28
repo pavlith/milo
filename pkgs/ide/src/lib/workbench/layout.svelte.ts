@@ -185,7 +185,7 @@ export class Layout {
             this.bench.direction,
             this.panelVisible && this.bench.maximized
         );
-        if (tree)
+        if (tree && this.mode === 'normal')
             for (const [id, group, element] of [
                 ['workbench', this.outer, this.outerElement],
                 ['main', this.inner, this.innerElement],
@@ -219,7 +219,7 @@ export class Layout {
         if (extent <= 0 || !Number.isFinite(extent)) return;
         if (id.startsWith('editor-split:') || id.startsWith('editor-root:')) {
             this.bench.runtime.manager.captureLayout(id, ids, sizes, extent);
-        } else if (!(id === 'main' && this.bench.maximized))
+        } else if (this.mode === 'normal' && !(id === 'main' && this.bench.maximized))
             this.runtime.captureSizes(id, ids, sizes, extent);
     };
     /** Canonical shell tree, including measured sizes; editor sessions are owned separately. */
