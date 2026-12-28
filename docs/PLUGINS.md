@@ -350,6 +350,15 @@ carry this anchor; Workbench consumes it before calling `surface.open` with
 the canonical resource arguments. The anchor stays separate from the surface
 route and its persisted identity.
 
+### Federated resource discovery
+
+Resource providers continue to advertise the resource types they can resolve and
+search. The trusted Workbench may search several active providers together through
+Data. Results keep the owner's canonical `milo://owner/type/id` reference and
+can report unavailable providers. Registration follows the activation lease.
+Provider discovery and federated search do not grant plugin sessions access to
+another owner's records or permission to write through that provider.
+
 ### Knowledge content capability
 
 A plugin can declare `resource-content` under its host-only
@@ -551,12 +560,3 @@ The optional `browser.open` permission exposes `openExternal(url, signal?)` to a
 The optional UI-only permission `link.metadata` exposes `linkMetadata(url, signal?)`. The trusted desktop controller confirms the exact URL and only then calls the separate host fetch operation (not in the plugin frame allowlist). The host checks the active grant and session, restricts requests to public IPv4 HTTPS on port 443, pins DNS results, disables proxies, cookies, compression and redirects, enforces an 8-second timeout, 32 KiB header limit, 512 KiB HTML read budget and two concurrent requests. Only plain title and description are returned. No automatic fetch, remote images, persistent cache or raw HTML is exposed.
 
 Link metadata additionally returns optional site text (Open Graph site name). After the same explicit confirmation and active-session authorization, successful metadata for URLs without query strings or fragments may be reused from an in-memory cache: 64 entries, ten-minute TTL, activation-scoped SHA-256 keys. No disk cache, errors, URL strings, or network response bodies are retained. The original host is displayed alongside the untrusted site name. Images and favicons are not fetched.
-
-### Federated resource discovery
-
-Resource providers continue to advertise the resource types they can resolve and
-search. The trusted Workbench may search several active providers together through
-Data. Results keep the owner's canonical `milo://owner/type/id` reference and
-can report unavailable providers. Registration follows the activation lease.
-Provider discovery and federated search do not grant plugin sessions access to
-another owner's records or permission to write through that provider.

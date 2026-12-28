@@ -218,6 +218,30 @@ func TestPagesManifestAndActivation(t *testing.T) {
 	if !incoming.ValidFor(backlinks) || len(incoming.Items) != 1 || incoming.Items[0].Relation.Source != recordRef {
 		t.Fatal(incoming)
 	}
+	// Write the reverse reference through the Pages domain action.
+	propertyID, pageRecordID := strings.Repeat("e", 32), strings.Repeat("f", 32)
+	runPages := func(actionID string, input any) {
+		t.Helper()
+		params, err := json.Marshal(input)
+		check(err)
+		check(modules.Actions.Invoke(ctx, action.Reference{ID: pages.ID + "." + actionID, Args: map[string]string{"p0": string(params)}}, pages.ID, nil))
+	}
+	runPages("property-save", pages.PropertySaveRequest{
+		Ref: pages.Ref{ID: id, Revision: 1}, PropertyID: propertyID, Name: "Data record", Kind: "reference", Create: true,
+	})
+	recordURI, err := json.Marshal(recordRef.URI())
+	check(err)
+	runPages("record-save", pages.RecordSaveRequest{
+		Ref: pages.Ref{ID: id, Revision: 2}, RecordID: pageRecordID, Title: "Linked",
+		Changes: []pages.CellChange{{PropertyID: propertyID, Value: recordURI}},
+	})
+	pageRecord := protocol.ResourceRef{Owner: pages.ID, Type: "record", ID: pageRecordID}
+	qPages := protocol.ResourceNeighborQuery{Ref: pageRecord, Direction: "outgoing", Kind: "references"}
+	related, err := services.Knowledge.ResourceNeighbors(ctx, qPages, func(protocol.ResourceRef) bool { return true })
+	check(err)
+	if !related.ValidFor(qPages) || len(related.Items) != 1 || related.Items[0].Relation.Target != recordRef {
+		t.Fatal(related)
+	}
 	denied, err := services.Knowledge.ResourceNeighbors(ctx, q, func(ref protocol.ResourceRef) bool { return ref == recordRef })
 	check(err)
 	if len(denied.Items) != 0 {

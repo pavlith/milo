@@ -1,10 +1,12 @@
 package data
 
 import (
+	"bytes"
 	"crypto/rand"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -120,7 +122,7 @@ func TestRecordSyncIndependentProfiles(t *testing.T) {
 	send(a, b, pa, pb)
 	send(b, a, pb, pa)
 	update(b, x, `"local"`, 1)
-	update(a, x, `"remote"`, 1)
+	update(a, x, `"conflict-only-value"`, 1)
 	wire, err = a.ExportRecords(ctx, pa)
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +135,7 @@ func TestRecordSyncIndependentProfiles(t *testing.T) {
 		t.Fatal(row, err)
 	}
 	seq, changes, err := b.PendingConflict(ctx, pb)
-	if err != nil || len(changes) != 1 || string(changes[0].Values[x]) != `"remote"` {
+	if err != nil || len(changes) != 1 || string(changes[0].Values[x]) != `"conflict-only-value"` {
 		t.Fatal(seq, changes, err)
 	}
 	if err := b.KeepLocal(ctx, pb, seq); err != nil {
@@ -145,6 +147,15 @@ func TestRecordSyncIndependentProfiles(t *testing.T) {
 	archive := filepath.Join(root, "snapshot.zip")
 	if _, err := b.Backup(ctx, archive); err != nil {
 		t.Fatal(err)
+	}
+	snapshot, err := os.ReadFile(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range [][]byte{pb.Key[:], pb.fingerprint(), []byte(pb.Device.String()), []byte("conflict-only-value")} {
+		if bytes.Contains(snapshot, secret) {
+			t.Fatal("snapshot retained device or journal state")
+		}
 	}
 	if _, err := RestoreSnapshot(ctx, archive, filepath.Join(root, "restored")); err != nil {
 		t.Fatal(err)
