@@ -87,6 +87,8 @@ export type ComponentView = ViewEntry & {
     kind: "custom";
     action?: never;
     refresh?: ViewRefresh;
+    /** Opt in only when all local state can be restored after unmount. */
+    retention?: "persistent" | "recreatable";
     /** Fill available sidebar height when expanded (e.g. a chat transcript). */
     fill?: boolean;
 } & ViewPlacement & ViewProvider;
