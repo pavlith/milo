@@ -120,8 +120,25 @@ func TestManagedSnapshotRoundTrip(t *testing.T) {
 	if err := s.blobs.Delete(m.ID); err != nil {
 		t.Fatal(err)
 	}
+	incompatible := New(filepath.Join(root, "incompatible"))
+	if _, err := incompatible.Register(native.Schema{
+		Owner: "example", Namespace: "example", Tables: []string{"items"},
+		Baseline:   "CREATE TABLE items(id INTEGER PRIMARY KEY, title TEXT NOT NULL)",
+		Migrations: []string{"ALTER TABLE nonexistent ADD COLUMN extra TEXT"},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	dest := filepath.Join(root, "restore")
-	if _, err := RestoreSnapshot(ctx, path, dest); err != nil {
+	if _, err := incompatible.PreviewSnapshot(ctx, path); err == nil {
+		t.Fatal("preview accepted a failing migration")
+	}
+	if _, err := incompatible.RestoreSnapshot(ctx, path, dest); err == nil {
+		t.Fatal("restore published a failing migration")
+	}
+	if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreSnapshot(ctx, path, dest); err != nil {
 		t.Fatal(err)
 	}
 	restored, repo := start(dest)

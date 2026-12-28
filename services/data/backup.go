@@ -250,30 +250,67 @@ func inspectDatabase(ctx context.Context, path, name, owner string, info *Snapsh
 	return version, err
 }
 
+// PreviewSnapshot verifies the archive format and content independently of an installation.
 func PreviewSnapshot(ctx context.Context, path string) (SnapshotInfo, error) {
-	stage, err := os.MkdirTemp("", "milo-preview-")
-	if err != nil {
-		return SnapshotInfo{}, err
-	}
-	defer os.RemoveAll(stage)
-	return extractSnapshot(ctx, path, stage)
+	return stageSnapshot(ctx, path, "", nil)
 }
 
-// Restore only writes to a new profile directory. A failed validation
-// removes the directory created by this invocation.
+// RestoreSnapshot publishes a verified archive to a new data directory.
 func RestoreSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error) {
 	if !filepath.IsAbs(dir) {
 		return SnapshotInfo{}, ErrInvalid
 	}
+	return stageSnapshot(ctx, path, dir, nil)
+}
+
+// PreviewSnapshot also verifies that the installed native owners can open their
+// data, including any migrations required for this installation.
+func (s *Service) PreviewSnapshot(ctx context.Context, path string) (SnapshotInfo, error) {
+	return stageSnapshot(ctx, path, "", s.registry.PrepareSnapshot)
+}
+
+func (s *Service) RestoreSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error) {
+	if !filepath.IsAbs(dir) {
+		return SnapshotInfo{}, ErrInvalid
+	}
+	return stageSnapshot(ctx, path, dir, s.registry.PrepareSnapshot)
+}
+
+func stageSnapshot(ctx context.Context, path, target string, prepare func(context.Context, string, []string) error) (SnapshotInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return SnapshotInfo{}, err
 	}
-	if err := os.Mkdir(dir, 0700); err != nil {
+	parent := ""
+	if target != "" {
+		parent = filepath.Dir(target)
+		if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+			if err == nil {
+				err = os.ErrExist
+			}
+			return SnapshotInfo{}, err
+		}
+	}
+	stage, err := os.MkdirTemp(parent, ".milo-restore-")
+	if err != nil {
 		return SnapshotInfo{}, err
 	}
-	info, err := extractSnapshot(ctx, path, dir)
+	defer os.RemoveAll(stage)
+	info, err := extractSnapshot(ctx, path, stage)
 	if err != nil {
-		return SnapshotInfo{}, errors.Join(err, os.RemoveAll(dir))
+		return SnapshotInfo{}, err
+	}
+	if prepare != nil {
+		if err := prepare(ctx, stage, info.Databases); err != nil {
+			return SnapshotInfo{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return SnapshotInfo{}, err
+	}
+	if target != "" {
+		if err := publishSnapshot(stage, target); err != nil {
+			return SnapshotInfo{}, err
+		}
 	}
 	return info, nil
 }
@@ -290,12 +327,26 @@ func extractSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error
 	if !stat.Mode().IsRegular() {
 		return info, ErrInvalid
 	}
-	archive, err := zip.OpenReader(path)
+	if stat.Size() > maxSnapshotBytes+(4<<20) {
+		return info, ErrInvalid
+	}
+	source, err := os.Open(path)
 	if err != nil {
 		return info, err
 	}
-	defer archive.Close()
-	if len(archive.File) > maxSnapshotEntries+1 || stat.Size() > maxSnapshotBytes+(4<<20) {
+	defer source.Close()
+	opened, err := source.Stat()
+	if err != nil {
+		return info, err
+	}
+	if !os.SameFile(stat, opened) || stat.Size() != opened.Size() {
+		return info, ErrInvalid
+	}
+	archive, err := zip.NewReader(source, opened.Size())
+	if err != nil {
+		return info, err
+	}
+	if len(archive.File) > maxSnapshotEntries+1 {
 		return info, ErrInvalid
 	}
 	files := map[string]*zip.File{}
@@ -313,7 +364,7 @@ func extractSnapshot(ctx context.Context, path, dir string) (SnapshotInfo, error
 	if err != nil {
 		return info, err
 	}
-	raw, err := io.ReadAll(io.LimitReader(src, 1<<20))
+	raw, err := io.ReadAll(io.LimitReader(src, (1<<20)+1))
 	src.Close()
 	var m manifest
 	if err != nil || json.Unmarshal(raw, &m) != nil || len(m.Files) != len(files)-1 || files[catalogPath] == nil {

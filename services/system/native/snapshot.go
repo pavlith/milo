@@ -44,7 +44,7 @@ func snapshotDialog(store *data.Service) func(context.Context, string) (*data.Sn
 			if err != nil {
 				return nil, err
 			}
-			result, err := data.PreviewSnapshot(ctx, file)
+			result, err := store.PreviewSnapshot(ctx, file)
 			if err != nil {
 				return nil, err
 			}
@@ -62,7 +62,7 @@ func snapshotDialog(store *data.Service) func(context.Context, string) (*data.Sn
 			if err != nil || !os.SameFile(info, current) || current.Size() != info.Size() || !current.ModTime().Equal(info.ModTime()) {
 				return nil, data.ErrConflict
 			}
-			result, err := data.RestoreSnapshot(ctx, path, filepath.Join(parent, "milo-restored-data"))
+			result, err := store.RestoreSnapshot(ctx, path, filepath.Join(parent, "milo-restored-data"))
 			return &result, err
 		}
 		return nil, data.ErrInvalid

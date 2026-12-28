@@ -99,3 +99,27 @@ func StripDeviceState(ctx context.Context, path string) error {
  VACUUM;`)
 	return err
 }
+
+// PrepareSnapshot opens installed native databases in the private restore
+// staging directory using the same schema and migration checks as startup.
+func (r *Registry) PrepareSnapshot(ctx context.Context, root string, databases []string) error {
+	r.mu.RLock()
+	schemas := make([]Schema, 0, len(databases))
+	for _, name := range databases {
+		if entry := r.entries[name]; entry != nil {
+			schemas = append(schemas, entry.schema)
+		}
+	}
+	r.mu.RUnlock()
+
+	for _, schema := range schemas {
+		db, err := Open(ctx, root, schema)
+		if err != nil {
+			return err
+		}
+		if err := db.Close(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
