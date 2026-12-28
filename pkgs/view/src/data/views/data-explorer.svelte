@@ -138,7 +138,8 @@
     async function remove() {
         if (!schema) return;
         await client.mutateCollections([{ collectionId, schemaRevision: schema.collection.revision, operations: selected.map(id => ({ kind: "delete", id, revision: result?.items.find(r => r.id === id)?.revision })) }]);
-        selected = []; confirming = false; active = undefined;
+        if (active && selected.includes(active.id)) { active = undefined; session.draft = undefined; }
+        selected = []; confirming = false;
     }
     function chooseView(id: string) {
         const saved = views?.views.find(v => v.valid && v.definition.id === id)?.definition;
@@ -233,8 +234,8 @@
             </div>
             <Textarea aria-label={labels.filter} placeholder={'{"op":"eq","fieldId":"…","value":"…"}'} bind:value={filterDraft} /></details>
         <details><summary>{labels.columns}</summary><ColumnManager {columns} title={labels.columns} resetLabel={labels.reset} moveLabel={title => title} hint={locale === "ru" ? "Перетащите колонку или используйте стрелки" : "Drag a column or use arrow keys"} /></details>
-        <div class="toolbar"><span>{labels.total}: {result?.total ?? "—"}</span>{#if selected.length}<Button size="sm" variant="outline" disabled={writing} onclick={() => confirming = true}>{labels.remove} ({selected.length})</Button>{/if}</div>
-        {#if confirming}<div class="toolbar" role="alert"><Button disabled={writing} onclick={() => void write(remove)}>{labels.confirm}</Button><Button variant="ghost" disabled={writing} onclick={() => confirming = false}>{labels.cancel}</Button></div>{/if}
+        <div class="toolbar"><span>{labels.total}: {result?.total ?? "—"}</span>{#if selected.length}<Button size="sm" variant="outline" disabled={writing || dirty} onclick={() => confirming = true}>{labels.remove} ({selected.length})</Button>{/if}</div>
+        {#if confirming}<div class="toolbar" role="alert"><Button disabled={writing || dirty} onclick={() => void write(remove)}>{labels.confirm}</Button><Button variant="ghost" disabled={writing} onclick={() => confirming = false}>{labels.cancel}</Button></div>{/if}
         <div class="body" class:inspecting={creating || !!active}>
             <section class="results">
                 {#if mode === "table"}

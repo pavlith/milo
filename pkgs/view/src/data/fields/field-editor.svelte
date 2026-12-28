@@ -8,6 +8,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { ResourcePicker } from "../../resources/index";
     import FieldValue from "./field-value.svelte";
+    import { allowsResource } from "./validation";
     import { fieldRegistry } from "./registry";
     import type { FieldResources } from "./types";
     let { field, value, onchange, id, disabled = false, locale = "en", resources, onvalidity }: {
@@ -34,6 +35,11 @@
             invalid = false; onvalidity?.(true); onchange(next);
         } catch { invalid = true; onvalidity?.(false); }
     }
+    async function discover(signal: AbortSignal) {
+        const providers = await resources?.picker.discover?.(signal) ?? [];
+        const describe = resources?.providerType;
+        return describe ? providers.filter(provider => allowsResource(field, describe(provider.value))) : providers;
+    }
     let dateTime = $derived(typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString().slice(0, 19) : "");
 </script>
 <div class="editor">
@@ -53,10 +59,19 @@
     <Input {id} {disabled} type={editor === "number" ? "number" : editor === "date" ? "date" : editor === "color" ? "color" : field.kind === "email" ? "email" : field.kind === "phone" ? "tel" : "text"} step={field.kind === "currency" ? "1" : "any"} value={editor === "color" && value == null ? "#000000" : draft} oninput={event => change(event.currentTarget.value)} />
 {/if}
 {#if (editor === "reference" || editor === "references") && resources}
-    <FieldValue {field} {value} {locale} {resources} />
+    {#if editor === "references" && Array.isArray(value)}
+        {#each value as address, index}
+            <FieldValue {field} value={[address]} {locale} {resources}/>
+            <Button type="button" variant="ghost" size="xs" {disabled} onclick={() => {
+                if (Array.isArray(value)) onchange(value.filter((_, i) => i !== index));
+            }}>{locale === "ru" ? "Убрать ссылку" : "Remove link"}</Button>
+        {/each}
+    {:else}
+        <FieldValue {field} {value} {locale} {resources} />
+    {/if}
     <Button type="button" variant="outline" size="sm" {disabled} onclick={() => picking = !picking}>{locale === "ru" ? "Выбрать ресурс" : "Choose resource"}</Button>
     {#if picking}
-        <ResourcePicker {...resources.picker} onCancel={() => picking = false} onPick={({ provider, item }) => {
+        <ResourcePicker {...resources.picker} {discover} {disabled} onCancel={() => picking = false} onPick={({ provider, item }) => {
             const address = resources.address(provider, item.id);
             onchange(editor === "references" ? [...new Set([...(Array.isArray(value) ? value : []), address])] : address);
             picking = false;

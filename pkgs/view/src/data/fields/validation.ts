@@ -87,12 +87,13 @@ export function validateValue(field: Field, value: JSONValue | undefined): Valid
         const refs = Array.isArray(value) ? value : [value];
         valid = refs.every((v) => {
             const ref = typeof v === "string" ? parseResourceRef(v) : undefined;
-            return (
-                !!ref &&
-                (!field.config?.allowedOwners?.length || field.config.allowedOwners.includes(ref.owner)) &&
-                (!field.config?.allowedTypes?.length || field.config.allowedTypes.includes(ref.type))
-            );
+            return !!ref && allowsResource(field, ref);
         });
     }
     return valid ? undefined : "invalid";
+}
+
+export function allowsResource(field: Field, ref: { owner: string; type: string }) {
+    return (!field.config?.allowedOwners?.length || field.config.allowedOwners.includes(ref.owner)) &&
+        (!field.config?.allowedTypes?.length || field.config.allowedTypes.includes(ref.type));
 }

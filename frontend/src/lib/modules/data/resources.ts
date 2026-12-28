@@ -8,6 +8,12 @@ import { knowledgeResources } from "../graph/resources";
 import { dataClient } from "./client";
 import { dataTarget, openDataCollectionID } from "./navigation";
 
+function providerType(provider: string) {
+    if (provider.startsWith("native:")) return { owner: "milo.data", type: "record" };
+    const [owner, type] = provider.split("/");
+    return { owner, type };
+}
+
 export function dataFieldResources(actions: ActionRegistry): FieldResources {
     const api = knowledgeResources(actions);
     const ru = get(language) === "ru";
@@ -85,10 +91,11 @@ export function dataFieldResources(actions: ActionRegistry): FieldResources {
                 return { items: result.map((r) => ({ id: r.ref.id, label: r.title })), next: "" };
             },
         },
-        address: (provider, id) =>
-            provider.startsWith("native:")
-                ? resourceURI({ owner: "milo.data", type: "record", id: provider.slice(7) + ":" + id })
-                : resourceURI({ owner: provider.split("/")[0], type: provider.split("/")[1], id }),
+        providerType,
+        address: (provider, id) => resourceURI({
+            ...providerType(provider),
+            id: provider.startsWith("native:") ? provider.slice(7) + ":" + id : id,
+        }),
         link: (address) => {
             const ref = parseResourceRef(address);
             return ref?.owner === "milo.data"

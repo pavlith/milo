@@ -4,3 +4,4 @@ export { default as FormRow } from "./form-row.svelte";
 export { default as FormSection } from "./form-section.svelte";
 export { default as FormFields } from "./form-fields.svelte";
 export * from "./form";
+export { default as MultiText } from "./multi-text.svelte";

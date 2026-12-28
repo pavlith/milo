@@ -6,7 +6,7 @@
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Button } from "@milo-platform/ui/button";
-    import { FormField } from "@milo-platform/ui/form-field";
+    import { FormField, MultiText } from "@milo-platform/ui/form-field";
     import { fieldRegistry } from "../fields/registry";
     let { schema, locale = "en", onsave, onmigrate, oncancel }: { schema: CollectionSchema; locale?: "en" | "ru"; onsave: (fields: Field[]) => Promise<void>; onmigrate?: (request: SchemaMigrationRequest) => Promise<SchemaMigrationResult>; oncancel?: () => void } = $props();
     let fields = $state<Field[]>(untrack(() => structuredClone(schema.fields)));
@@ -63,7 +63,10 @@
         <section draggable={!busy} ondragstart={event => { if (event.target === event.currentTarget) { dragging = field.id; event.dataTransfer?.setData("text/plain", field.id); } }} ondragend={() => dragging = undefined} ondragover={event => { if (dragging) event.preventDefault(); }} ondrop={event => { event.preventDefault(); if (!dragging || dragging === field.id) return; const from = fields.findIndex(f => f.id === dragging); const [item] = fields.splice(from, 1); fields.splice(i, 0, item); dragging = undefined; preview = false; }}>
             <div class="row">
                 <Input aria-label={locale === "ru" ? "Имя поля" : "Field name"} bind:value={field.name} disabled={busy} />
-                <Select aria-label={locale === "ru" ? "Тип поля" : "Field type"} bind:value={field.kind} disabled={busy}>
+                <Select aria-label={locale === "ru" ? "Тип поля" : "Field type"} value={field.kind} disabled={busy} onchange={event => {
+                    field.kind = event.currentTarget.value as FieldKind;
+                    if (field.kind !== "select" && field.kind !== "multiselect") field.options = undefined;
+                }}>
                     {#each kinds as kind}<option value={kind}>{fieldRegistry[kind].title[locale]}</option>{/each}
                 </Select>
                 <label><Checkbox bind:checked={field.required} disabled={busy} />{locale === "ru" ? "Обязательное" : "Required"}</label>
@@ -72,8 +75,11 @@
                 <Button variant="ghost" size="xs" disabled={busy} onclick={() => { fields = fields.filter(f => f.id !== field.id); preview = false; }}>{locale === "ru" ? "Удалить" : "Remove"}</Button>
             </div>
             {#if field.kind === "select" || field.kind === "multiselect"}
-                <FormField label={locale === "ru" ? "ID вариантов (по одному в строке)" : "Option IDs (one per line)"}>
-                    {#snippet children(control)}<Textarea {...control} disabled={busy} value={field.options?.join("\n") ?? ""} onchange={event => field.options = event.currentTarget.value.split("\n").map(v => v.trim()).filter(Boolean)} />{/snippet}
+                {@const label = locale === "ru" ? "ID вариантов" : "Option IDs"}
+                <FormField {label}>
+                    {#snippet children(control)}
+                        <MultiText {label} {locale} id={control.id} disabled={busy} values={field.options ?? []} onchange={values => field.options = values}/>
+                    {/snippet}
                 </FormField>
             {/if}
             <small>{field.id}</small>
