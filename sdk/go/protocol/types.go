@@ -89,6 +89,7 @@ type View struct {
 	Region     string          `json:"region"`
 	Activity   string          `json:"activity,omitempty"`
 	Movable    bool            `json:"movable,omitempty"`
+	Retention  string          `json:"retention,omitempty"`
 	Navigation *ViewNavigation `json:"navigation,omitempty"`
 }
 
