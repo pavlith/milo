@@ -416,7 +416,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 return;
             }
             if (event.data?.type === "milo.surface.cancel-eviction") {
-                releaseReservation(event.data.id);
+                if (Number.isSafeInteger(event.data.id) && event.data.id > 0) releaseReservation(event.data.id);
                 return;
             }
             if (event.data?.type === "milo.surface.prepare-eviction") {
