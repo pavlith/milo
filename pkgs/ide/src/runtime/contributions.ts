@@ -29,6 +29,8 @@ interface Labeled extends Entry {
 }
 
 export interface Activity extends Labeled {
+    /** Optional cancellable warmup on navigation intent. */
+    preload?: (signal: AbortSignal) => void;
     placement?: "footer";
     actions?: readonly SidebarAction[];
     /** A view from the same owner whose visibility this activity toggles. */
@@ -175,6 +177,7 @@ type Definitions = {
 };
 
 type RuntimeKey =
+    | "preload"
     | "icon"
     | "isActive"
     | "when"
