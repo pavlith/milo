@@ -12,12 +12,15 @@
     import { ListView, ListItem } from "../../collections/list/index";
     import { GridView } from "../../collections/grid/index";
     import { Board } from "../../collections/board/index";
+    import { ResourceLink } from "../../resources/index";
+    import { resourceURI } from "@milo-platform/data-contract/resource";
     import FieldValue from "../fields/field-value.svelte";
     import FieldEditor from "../fields/field-editor.svelte";
     import { fieldRegistry } from "../fields/registry";
     import RecordForm from "../record/record-form.svelte";
     import ComputedEditor from "../schema/computed-editor.svelte";
     import SchemaDesigner from "../schema/schema-designer.svelte";
+    import FilterGroup from "./filter-group.svelte";
     import Transfer from "./transfer.svelte";
     import type { DataExplorerSession } from "../record/session";
     import type { FieldResources } from "../fields/types";
@@ -25,9 +28,9 @@
         recordId?: string; invalidation?: number; session?: DataExplorerSession; client: DataStoreClient; collectionId: string; locale?: "en" | "ru"; resources?: FieldResources; onCatalogChange?: () => void; ondirty?: (dirty: boolean) => void;
     } = $props();
     const labels = $derived(locale === "ru" ? {
-        add: "Добавить запись", schema: "Схема", records: "Записи", search: "Полнотекстовый поиск", find: "Найти", filter: "Фильтр JSON", apply: "Применить", reset: "Сбросить", next: "Далее", back: "Назад", refresh: "Обновить", select: "Выбрать", remove: "Удалить", cancel: "Отмена", confirm: "Подтвердить удаление", empty: "Нет записей", properties: "Свойства", activity: "История", relations: "Связи", computed: "Вычисления", saveView: "Сохранить представление", name: "Название", indexes: "Индексы", addIndex: "Добавить индекс", columns: "Колонки", loading: "Загрузка…", failed: "Не удалось выполнить операцию. Обновите данные и повторите попытку.", total: "Всего", page: "Показаны записи текущей страницы", settings: "Настройки", views: "Представления", ungrouped: "Без группы",
+        add: "Добавить запись", schema: "Схема", records: "Записи", search: "Полнотекстовый поиск", find: "Найти", sortBy: "Сортировать по", addSort: "Добавить сортировку", ascending: "По возрастанию", descending: "По убыванию", apply: "Применить", reset: "Сбросить", next: "Далее", back: "Назад", refresh: "Обновить", select: "Выбрать", remove: "Удалить", cancel: "Отмена", confirm: "Подтвердить удаление", empty: "Нет записей", properties: "Свойства", activity: "История", relations: "Связи", computed: "Вычисления", saveView: "Сохранить представление", name: "Название", indexes: "Индексы", addIndex: "Добавить индекс", columns: "Колонки", loading: "Загрузка…", failed: "Не удалось выполнить операцию. Обновите данные и повторите попытку.", total: "Всего", page: "Показаны записи текущей страницы", settings: "Настройки", views: "Представления", ungrouped: "Без группы", backlinks: "Обратные ссылки", edit: "Редактировать", chooseDate: "Выберите поле даты", chooseGroup: "Выберите поле группировки", modes: { table: "Таблица", list: "Список", board: "Доска", gallery: "Галерея", calendar: "Календарь" },
     } : {
-        add: "Add record", schema: "Schema", records: "Records", search: "Full-text search", find: "Find", filter: "JSON filter", apply: "Apply", reset: "Reset", next: "Next", back: "Back", refresh: "Refresh", select: "Select", remove: "Delete", cancel: "Cancel", confirm: "Confirm deletion", empty: "No records", properties: "Properties", activity: "Activity", relations: "Relations", computed: "Computed", saveView: "Save view", name: "Name", indexes: "Indexes", addIndex: "Add index", columns: "Columns", loading: "Loading…", failed: "Operation failed. Reload the data and try again.", total: "Total", page: "Showing records from the current page", settings: "Settings", views: "Views", ungrouped: "Ungrouped",
+        add: "Add record", schema: "Schema", records: "Records", search: "Full-text search", find: "Find", sortBy: "Sort by", addSort: "Add sort field", ascending: "Ascending", descending: "Descending", apply: "Apply", reset: "Reset", next: "Next", back: "Back", refresh: "Refresh", select: "Select", remove: "Delete", cancel: "Cancel", confirm: "Confirm deletion", empty: "No records", properties: "Properties", activity: "Activity", relations: "Relations", computed: "Computed", saveView: "Save view", name: "Name", indexes: "Indexes", addIndex: "Add index", columns: "Columns", loading: "Loading…", failed: "Operation failed. Reload the data and try again.", total: "Total", page: "Showing records from the current page", settings: "Settings", views: "Views", ungrouped: "Ungrouped", backlinks: "Backlinks", edit: "Edit", chooseDate: "Choose a date field", chooseGroup: "Choose a grouping field", modes: { table: "Table", list: "List", board: "Board", gallery: "Gallery", calendar: "Calendar" },
     });
     let schema = $state.raw<CollectionSchema>();
     let result = $state.raw<QueryResult>();
@@ -35,8 +38,8 @@
     let indexes = $state.raw<IndexSpec[]>([]);
     let busy = $state(false), failed = $state(false), writing = $state(false);
     let version = $state(0), after = $state(""), history = $state<string[]>([]);
-    let text = $state(""), appliedText = $state(""), filterDraft = $state(""), filter = $state.raw<Filter>();
-    let sort = $state.raw<SortField[]>([]);
+    let text = $state(""), appliedText = $state(""), filterDraft = $state.raw<Filter>(), filter = $state.raw<Filter>();
+    let sort = $state.raw<SortField[]>([]), sortDraft = $state.raw<SortField[]>([]);
     let mode = $state<ViewSpec["kind"]>("table"), viewID = $state("");
     let groupField = $state(""), dateField = $state("");
     let active = $state.raw<DataRecord | undefined>(untrack(() => session.active));
@@ -57,6 +60,8 @@
     function resetPage() { after = ""; history = []; selected = []; }
     $effect(() => {
         const api = client, cid = collectionId, cursor = after, queryText = appliedText, queryFilter = filter, order = sort;
+        const calendarField = mode === "calendar" ? dateField : "";
+        const range = calendarField ? [monthStart, monthEnd] : [];
         version; invalidation;
         const lifetime = new AbortController(); busy = true; failed = false;
         untrack(() => {
@@ -67,7 +72,8 @@
                     // The inspector needs complete rows. Projection belongs to the table.
                     const records = await api.queryRecords({ collectionId: cid, query: {
                         schemaRevision: metadata.collection.revision, after: cursor, limit: 50,
-                        count: true, text: queryText || undefined, filter: queryFilter, sort: order,
+                        count: true, text: queryText || undefined,
+                        filter: includeCalendarRange(queryFilter, metadata, calendarField, range), sort: order,
                     } }, lifetime.signal);
                     const previous = active;
                     const target = pendingRecord && !dirty && !creating && !active ? pendingRecord : active?.id;
@@ -115,20 +121,12 @@
     }
     // Temphia table/core/search/_layout.svelte, adapted to Milo's typed filters.
     // MIT notice in pkgs/ui/src/composites/form-field/Temphia-LICENSE.
-    let filterID = $state("");
-    let filterField = $derived(schema?.fields.find(f => f.id === filterID));
-    let operator = $state<Filter["op"]>("eq");
-    let operand = $state<JSONValue>(null), operandValid = $state(true);
-    let unary = $derived(operator === "isNull" || operator === "isNotNull");
-    function buildFilter() {
-        if (!filterField || (!unary && (!operandValid || operand == null))) return;
-        const clause: Filter = { fieldId: filterID, op: operator, ...(unary ? {} : { value: operand }) };
-        filterDraft = JSON.stringify(clause, null, 2);
-        applyFilter();
-    }
     function applyFilter() {
-        try { filter = filterDraft.trim() ? JSON.parse(filterDraft) as Filter : undefined; appliedText = text; resetPage(); refresh(); }
-        catch { failed = true; }
+        filter = filterDraft;
+        appliedText = text;
+        sort = sortDraft;
+        resetPage();
+        refresh();
     }
     async function saveRecord(values: Record<string, JSONValue>) {
         if (!schema) return;
@@ -149,9 +147,9 @@
         groupField = saved?.groupField ?? "";
         dateField = saved?.dateField ?? "";
         filter = saved?.query.filter;
-        filterDraft = filter ? JSON.stringify(filter, null, 2) : "";
+        filterDraft = filter;
         appliedText = text = saved?.query.text ?? "";
-        sort = saved?.query.sort ?? [];
+        sortDraft = sort = saved?.query.sort ?? [];
         columns.showOnly(saved?.query.fields ?? []);
         resetPage();
         refresh();
@@ -161,9 +159,49 @@
         const view: ViewSpec = { id: viewID || crypto.randomUUID().replaceAll("-", ""), name: viewName, kind: mode, query: { filter, text: appliedText || undefined, sort, fields: columns.visible.map(c => c.id), count: true }, groupField: mode === "board" ? groupField : undefined, dateField: mode === "calendar" ? dateField : undefined };
         await client.replaceViews({ collectionId, revision: schema.collection.revision, views: [...(views?.views.map(v => v.definition).filter(v => v.id !== view.id) ?? []), view] }); viewID = view.id;
     }
+    const sortableFields = $derived(schema?.fields.filter(field => fieldRegistry[field.kind].sortable) ?? []);
+    function changeSort(index: number, entry?: SortField) {
+        sortDraft = sortDraft.flatMap((item, position) => position !== index ? [item] : entry ? [entry] : []);
+    }
     let group = $derived(schema?.fields.find(f => f.id === groupField));
     let date = $derived(schema?.fields.find(f => f.id === dateField));
-    let calendarRecords = $derived(result?.items.filter(r => date && typeof r.values[date.id] === "string").slice().sort((a, b) => String(a.values[dateField]).localeCompare(String(b.values[dateField]))) ?? []);
+    const today = new Date();
+    let month = $state(Date.UTC(today.getFullYear(), today.getMonth(), 1));
+    const monthStart = $derived(new Date(month));
+    const monthEnd = $derived(new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1)));
+    const monthLabel = $derived(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(monthStart));
+    const firstWeekday = $derived(locale === "ru" ? 1 : 0);
+    const leading = $derived((monthStart.getUTCDay() + 7 - firstWeekday) % 7);
+    const weekdays = $derived(Array.from({ length: 7 }, (_, index) =>
+        new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(Date.UTC(2024, 0, 7 + firstWeekday + index))));
+    const days = $derived(Array.from({ length: (monthEnd.getTime() - month) / 86400000 }, (_, index) =>
+        new Date(month + index * 86400000).toISOString().slice(0,10)));
+    function includeCalendarRange(base: Filter | undefined, metadata: CollectionSchema, id: string, range: Date[]): Filter | undefined {
+        const field = metadata.fields.find(item => item.id === id);
+        if (!field || !range.length || (field.kind !== "date" && field.kind !== "datetime")) return base;
+        const boundary = (day: Date) => field.kind === "date" ? day.toISOString().slice(0, 10) : day.toISOString();
+        const bounds: Filter[] = [
+            { op: "gte", fieldId: id, value: boundary(range[0]) },
+            { op: "lt", fieldId: id, value: boundary(range[1]) },
+        ];
+        return { op: "and", children: base?.op === "and" ? [...base.children ?? [], ...bounds] : base ? [base, ...bounds] : bounds };
+    }
+    const recordsByDay = $derived.by(() => {
+        const entries = new Map<string, DataRecord[]>();
+        for (const record of result?.items ?? []) {
+            const value = record.values[dateField];
+            if (typeof value !== "string") continue;
+            const key = value.slice(0, 10);
+            const items = entries.get(key);
+            if (items) items.push(record);
+            else entries.set(key, [record]);
+        }
+        return entries;
+    });
+    function moveMonth(delta: number) {
+        month = Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + delta, 1);
+        resetPage();
+    }
 </script>
 <div class="explorer">
     <header>
@@ -205,48 +243,69 @@
     {:else if schema}
         <div class="toolbar">
             <Select value={viewID} aria-label={labels.views} onchange={event => chooseView(event.currentTarget.value)}><option value="">—</option>{#each views?.views ?? [] as v}<option value={v.definition.id} disabled={!v.valid}>{v.definition.name}</option>{/each}</Select>
-            <Select bind:value={mode} aria-label={labels.views}><option value="table">Table</option><option value="list">List</option><option value="board">Board</option><option value="gallery">Gallery</option><option value="calendar">Calendar</option></Select>
-            {#if mode === "board"}<Select bind:value={groupField} aria-label={labels.columns}><option value="">—</option>{#each schema.fields.filter(f => f.kind === "select") as f}<option value={f.id}>{f.name}</option>{/each}</Select>{/if}
-            {#if mode === "calendar"}<Select bind:value={dateField} aria-label={labels.columns}><option value="">—</option>{#each schema.fields.filter(f => f.kind === "date" || f.kind === "datetime") as f}<option value={f.id}>{f.name}</option>{/each}</Select>{/if}
+            <Select value={mode} aria-label={labels.views} onchange={event => {
+                mode = event.currentTarget.value as ViewSpec["kind"];
+                resetPage();
+            }}>
+                {#each Object.entries(labels.modes) as [kind, title]}<option value={kind}>{title}</option>{/each}
+            </Select>
+            {#if mode === "board"}<Select bind:value={groupField} aria-label={labels.chooseGroup}><option value="">—</option>{#each schema.fields.filter(f => f.kind === "select") as f}<option value={f.id}>{f.name}</option>{/each}</Select>{/if}
+            {#if mode === "calendar"}<Select value={dateField} aria-label={labels.chooseDate} onchange={event => { dateField = event.currentTarget.value; resetPage(); }}><option value="">—</option>{#each schema.fields.filter(f => f.kind === "date" || f.kind === "datetime") as f}<option value={f.id}>{f.name}</option>{/each}</Select>{/if}
             <Input aria-label={labels.name} placeholder={labels.name} bind:value={viewName} />
-            <Button size="sm" variant="outline" disabled={writing || !viewName.trim()} onclick={() => void write(saveView)}>{labels.saveView}</Button>
+            <Button size="sm" variant="outline" disabled={writing || !viewName.trim() || (mode === "calendar" && !date) || (mode === "board" && !group)} onclick={() => void write(saveView)}>{labels.saveView}</Button>
         </div>
-        <details><summary>{labels.find}</summary><div class="toolbar"><Input aria-label={labels.search} placeholder={labels.search} bind:value={text} /><Button size="sm" disabled={busy} onclick={applyFilter}>{labels.find}</Button><Button size="sm" variant="ghost" onclick={() => { filterDraft = ""; text = ""; applyFilter(); }}>{labels.reset}</Button></div>
+        <details>
+            <summary>{labels.find}</summary>
             <div class="toolbar">
-                <Select aria-label={labels.columns} value={filterID} onchange={event => {
-                    filterID = event.currentTarget.value;
-                    operator = "isNotNull"; operand = null; operandValid = true;
-                }}>
-                    <option value="">—</option>
-                    {#each schema.fields as f}<option value={f.id}>{f.name}</option>{/each}
-                </Select>
-                {#if filterField}
-                    <Select aria-label={labels.filter} bind:value={operator}>
-                        {#each fieldRegistry[filterField.kind].operators.filter(op => !["between","in","notIn","has","hasAny","hasAll"].includes(op)) as op}
-                            <option value={op}>{op}</option>
+                <Input aria-label={labels.search} placeholder={labels.search} bind:value={text} />
+            </div>
+            <FilterGroup fields={schema.fields} value={filterDraft} change={next => filterDraft = next} {locale} {resources} />
+            {#each sortDraft as order, index (order.fieldId)}
+                <div class="toolbar">
+                    <Select aria-label={labels.sortBy} value={order.fieldId} onchange={event => changeSort(index, { ...order, fieldId: event.currentTarget.value })}>
+                        {#each sortableFields as field (field.id)}
+                            <option value={field.id} disabled={sortDraft.some(item => item.fieldId === field.id && item !== order)}>{field.name}</option>
                         {/each}
                     </Select>
-                    {#if !unary}
-                        <FieldEditor field={filterField} value={operand} {locale} {resources} onchange={v => operand = v} onvalidity={v => operandValid = v}/>
-                    {/if}
-                    <Button size="sm" disabled={busy || (!unary && (!operandValid || operand == null))} onclick={buildFilter}>{labels.apply}</Button>
-                {/if}
-            </div>
-            <Textarea aria-label={labels.filter} placeholder={'{"op":"eq","fieldId":"…","value":"…"}'} bind:value={filterDraft} /></details>
+                    <Select aria-label={labels.sortBy} value={order.descending ? "descending" : "ascending"}
+                        onchange={event => changeSort(index, { ...order, descending: event.currentTarget.value === "descending" })}>
+                        <option value="ascending">{labels.ascending}</option>
+                        <option value="descending">{labels.descending}</option>
+                    </Select>
+                    <Button size="xs" variant="ghost" onclick={() => changeSort(index)}>{labels.remove}</Button>
+                </div>
+            {/each}
+            {#if sortDraft.length < 4}
+                {@const available = sortableFields.find(field => !sortDraft.some(item => item.fieldId === field.id))}
+                <Button size="sm" variant="outline" disabled={!available} onclick={() => {
+                    if (available) sortDraft = [...sortDraft, { fieldId: available.id }];
+                }}>{labels.addSort}</Button>
+            {/if}
+            <Button size="sm" disabled={busy} onclick={applyFilter}>{labels.apply}</Button>
+            <Button size="sm" variant="ghost" onclick={() => { filterDraft = undefined; sortDraft = []; text = ""; applyFilter(); }}>{labels.reset}</Button>
+        </details>
         <details><summary>{labels.columns}</summary><ColumnManager {columns} title={labels.columns} resetLabel={labels.reset} moveLabel={title => title} hint={locale === "ru" ? "Перетащите колонку или используйте стрелки" : "Drag a column or use arrow keys"} /></details>
-        <div class="toolbar"><span>{labels.total}: {result?.total ?? "—"}</span>{#if selected.length}<Button size="sm" variant="outline" disabled={writing || dirty} onclick={() => confirming = true}>{labels.remove} ({selected.length})</Button>{/if}</div>
+        <div class="toolbar"><span>{labels.total}: {result?.total ?? "—"}</span>{#if selected.length}<Button size="sm" variant="outline" disabled={writing || dirty || schema.collection.archived} onclick={() => confirming = true}>{labels.remove} ({selected.length})</Button>{/if}</div>
         {#if confirming}<div class="toolbar" role="alert"><Button disabled={writing || dirty} onclick={() => void write(remove)}>{labels.confirm}</Button><Button variant="ghost" disabled={writing} onclick={() => confirming = false}>{labels.cancel}</Button></div>{/if}
         <div class="body" class:inspecting={creating || !!active}>
             <section class="results">
                 {#if mode === "table"}
-                    <DataTable items={result?.items ?? []} columns={columns.visible} keyOf={r => r.id} sort={sort.length ? { column: sort[0].fieldId, direction: sort[0].descending ? "descending" : "ascending" } : undefined} sortBy={s => { sort = [{ fieldId: s.column, descending: s.direction === "descending" }]; resetPage(); }} selected={r => selected.includes(r.id)} selection={{ label: labels.select, render: selection }} actions={{ label: labels.properties, render: inspect }} aria-label={schema.collection.name}>
+                    <DataTable items={result?.items ?? []} columns={columns.visible} keyOf={r => r.id} sort={sort.length ? { column: sort[0].fieldId, direction: sort[0].descending ? "descending" : "ascending" } : undefined} sortBy={s => { sortDraft = sort = [{ fieldId: s.column, descending: s.direction === "descending" }]; resetPage(); }} selected={r => selected.includes(r.id)} selection={{ label: labels.select, render: selection }} actions={{ label: labels.properties, render: inspect }} aria-label={schema.collection.name}>
                         {#snippet cell(record, column)}
                             {@const field = schema!.fields.find(f => f.id === column.id)!}
                             {#if inline === record.id + ":" + field.id}
                                 <FieldEditor {field} value={inlineValue} {locale} {resources} onchange={v => inlineValue = v} onvalidity={v => inlineValid = v} />
                                 <Button size="xs" disabled={writing || !inlineValid} onclick={() => void write(async () => { await client.mutateCollections([{ collectionId, schemaRevision: schema!.collection.revision, operations: [{ kind: "update", id: record.id, revision: record.revision, values: { [field.id]: inlineValue } }] }]); inline = undefined; })}>{labels.apply}</Button><Button variant="ghost" size="xs" onclick={() => inline = undefined}>{labels.cancel}</Button>
                             {:else}
-                                <button class="cell" disabled={writing || dirty || schema!.collection.archived} onclick={() => { inline = record.id + ":" + field.id; inlineValue = record.values[field.id] ?? null; }}><FieldValue {field} value={record.values[field.id]} {locale} {resources} /></button>
+                                {@const edit = () => { inline = record.id + ":" + field.id; inlineValue = record.values[field.id] ?? null; }}
+                                {#if ["reference", "multireference", "file", "multifile"].includes(field.kind)}
+                                    <FieldValue {field} value={record.values[field.id]} {locale} {resources} />
+                                    <Button size="xs" variant="ghost" disabled={writing || dirty || schema!.collection.archived} onclick={edit}>{labels.edit}</Button>
+                                {:else}
+                                    <button class="cell" disabled={writing || dirty || schema!.collection.archived} onclick={edit}>
+                                        <FieldValue {field} value={record.values[field.id]} {locale} {resources} />
+                                    </button>
+                                {/if}
                             {/if}
                         {/snippet}
                     </DataTable>
@@ -255,9 +314,30 @@
                 {:else if mode === "gallery"}
                     <GridView items={result?.items ?? []} keyOf={r => r.id} tile={card} />
                 {:else if mode === "board" && group}
-                    <Board columns={[{ value: "", label: labels.ungrouped }, ...(group.options ?? []).map(value => ({ value, label: group?.config?.optionLabels?.[value] ?? value }))]} items={result?.items ?? []} keyOf={r => r.id} columnOf={r => typeof r.values[groupField] === "string" ? r.values[groupField] as string : ""} {card} label={schema.collection.name} dragEnabled={!writing && !schema.collection.archived} onMove={(record, value) => void write(() => client.mutateCollections([{ collectionId, schemaRevision: schema!.collection.revision, operations: [{ kind: "update", id: record.id, revision: record.revision, values: { [groupField]: value || null } }] }]))} />
+                    <Board columns={[{ value: "", label: labels.ungrouped }, ...(group.options ?? []).map(value => ({ value, label: group?.config?.optionLabels?.[value] ?? value }))]} items={result?.items ?? []} keyOf={r => r.id} columnOf={r => typeof r.values[groupField] === "string" ? r.values[groupField] as string : ""} {card} label={schema.collection.name} dragEnabled={!writing && !dirty && !schema.collection.archived} onMove={(record, value) => void write(() => client.mutateCollections([{ collectionId, schemaRevision: schema!.collection.revision, operations: [{ kind: "update", id: record.id, revision: record.revision, values: { [groupField]: value || null } }] }]))} />
                 {:else if mode === "calendar" && date}
-                    {#each calendarRecords as record (record.id)}<div class="calendar-row"><time datetime={String(record.values[dateField])}><FieldValue field={date} value={record.values[dateField]} {locale} /></time>{@render card(record)}</div>{/each}
+                    <div class="toolbar">
+                        <Button size="sm" variant="outline" onclick={() => moveMonth(-1)}>{labels.back}</Button>
+                        <strong>{monthLabel}</strong>
+                        <Button size="sm" variant="outline" onclick={() => moveMonth(1)}>{labels.next}</Button>
+                    </div>
+                    <div class="calendar">
+                        {#each weekdays as name}<small>{name}</small>{/each}
+                        {#each days as day, index}
+                            <section style:grid-column-start={index === 0 ? leading + 1 : undefined}>
+                                <time datetime={day}>{index + 1}</time>
+                                {#each (busy ? [] : recordsByDay.get(day) ?? []) as record (record.id)}
+                                    <button class="cell" disabled={dirty} onclick={() => { active = record; creating = false; session.draft = undefined; }}>
+                                        {String(record.values[schema.fields[0]?.id ?? ""] ?? record.id)}
+                                    </button>
+                                {/each}
+                            </section>
+                        {/each}
+                    </div>
+                {:else if mode === "calendar"}
+                    <p>{labels.chooseDate}</p>
+                {:else if mode === "board"}
+                    <p>{labels.chooseGroup}</p>
                 {/if}
                 {#if result && !result.items.length}<p>{labels.empty}</p>{/if}
                 <div class="toolbar"><Button variant="outline" size="sm" disabled={busy || !history.length} onclick={() => { after = history.pop() ?? ""; selected = []; }}>{labels.back}</Button><Button variant="outline" size="sm" disabled={busy || !result?.next} onclick={() => { history.push(after); after = result!.next!; selected = []; }}>{labels.next}</Button><small>{labels.page}</small></div>
@@ -270,8 +350,20 @@
                     {/key}
                     {#if active}
                         <h4>{labels.computed}</h4>{#each computed as item}<p>{item.definition.name}: {item.valid ? (item.value == null ? "—" : typeof item.value === "object" ? JSON.stringify(item.value) : String(item.value)) : "⚠"}</p>{/each}
-                        <h4>{labels.relations}</h4>{#each relations as rel}<p>{rel.target.owner}/{rel.target.type}/{rel.target.id}</p>{/each}
-                        <h4>Backlinks</h4>{#each backlinks as rel}<p>{rel.collectionId}:{rel.recordId}</p>{/each}
+                        <h4>{labels.relations}</h4>
+                        {#each relations as rel}
+                            {@const address = resourceURI(rel.target)}
+                            <p>
+                                <ResourceLink {address} {locale} {...resources?.link?.(address) ?? { label: address, inline: true }} />
+                            </p>
+                        {/each}
+                        <h4>{labels.backlinks}</h4>
+                        {#each backlinks as rel}
+                            {@const address = resourceURI({ owner: "milo.data", type: "record", id: rel.collectionId + ":" + rel.recordId })}
+                            <p>
+                                <ResourceLink {address} {locale} {...resources?.link?.(address) ?? { label: address, inline: true }} />
+                            </p>
+                        {/each}
                         <h4>{labels.activity}</h4>{#each activity as event}<p><time>{new Date(event.at).toLocaleString(locale)}</time> · {event.kind} · {event.revision}</p>{/each}
                         <small>{active.id} · r{active.revision}</small>
                     {/if}
@@ -298,7 +390,9 @@
     .cell:focus-visible { outline: var(--milo-focus-width) solid var(--ring); }
     .card { padding: var(--milo-space-3); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
     .card p { margin-block: var(--milo-space-2); }
-    .calendar-row { display: grid; grid-template-columns: 9rem 1fr; gap: var(--milo-space-3); margin-block: var(--milo-space-2); }
+    .calendar { display: grid; grid-template-columns: repeat(7, minmax(5rem, 1fr)); overflow-x: auto; margin-block: .75rem; }
+    .calendar section { min-height: 5rem; border: 1px solid var(--border); padding: .35rem; overflow-wrap: anywhere; }
+    .calendar .cell { display: block; border-radius: var(--radius); background: var(--muted); margin-top: .25rem; }
     small { color: var(--muted-foreground); }
     @media (max-width: 760px) { .body.inspecting { grid-template-columns: 1fr; } }
 </style>
