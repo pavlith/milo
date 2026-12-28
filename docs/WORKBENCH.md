@@ -2,7 +2,7 @@
 
 ## Source layers
 
-Desktop implementation belongs to `@pavlith/ide`:
+Universal Workbench implementation belongs to `@pavlith/ide`:
 
 - `pkgs/ide/src/runtime/`: host-independent contributions, menu/action/search registries, universal editor sessions, workspace state and lifecycle. No desktop/mobile, frontend, native or plugin imports.
 - `pkgs/ide/src/shared/components/`: presentation context, contribution rendering and shared chrome.
@@ -10,7 +10,7 @@ Desktop implementation belongs to `@pavlith/ide`:
 - `pkgs/workbench/src/runtime/`: Milo adapter exports of the same IDE implementation. The frozen mobile composition and its public imports retain the same registry/context identities through these adapters.
 - `pkgs/workbench/src/mobile/`: frozen mobile implementation, with host composition in `frontend/src/lib/workbench/mobile/`.
 
-The host supplies storage, translations, native window controls, service connections and trusted registration. Plugin permissions and sandboxed frames stay in Milo. IDE does not depend on Workbench, frontend or domain plugins. The `src/lib/` file-oriented host projects the same editor sessions and contribution graph through its Monaco resource adapter. Its built-in menu tree is presentation metadata; mutable pre-release menu APIs are removed, and integrations use `api.runtime.contributions.menus`. Listed runtime actions also appear in its Command Palette, and contributed menus use the shared AppMenu renderer with owner-checked dispatch. Browser storage is a public provider adapter; hosts without preferences receive isolated memory storage.
+The host supplies storage, translations, native window controls, service connections and trusted registration. Plugin permissions and sandboxed frames stay in Milo. IDE does not depend on Workbench, frontend or domain plugins. The `src/lib/` file-oriented host adapts documents, menus and extra editor actions to the same WorkbenchShell, Header, Activity Bar, Bottom Panel, Status Bar, EditorArea/EditorGroup and CommandCenter used by the contribution host. `@pavlith/ide/shell` exports the canonical presentation; `layout/runtime` exports LayoutRuntime and `appearance` exports AppearanceRuntime and shared appearance controls. Its built-in menu tree is presentation metadata; mutable pre-release menu APIs are removed, and integrations use `api.runtime.contributions.menus`. Listed runtime actions also appear in its Command Palette, and contributed menus use the shared AppMenu renderer with owner-checked dispatch. Browser storage is a public provider adapter; hosts without preferences receive isolated memory storage.
 
 ## App Shell
 
@@ -52,9 +52,19 @@ Settings Dialog
 
 ### PaneForge integration
 
-The Workbench body owns the fixed Activity Bar and the nested PaneForge groups. Each group, pane and divider has a stable ID. PaneForge owns geometry, keyboard step size and the last expanded size. The Header, View menu and palette use the same layout actions. PaneForge supplies the expanded state, which the Workbench combines with content availability and Focus Mode to report visibility. The PaneForge 1.0.2 patch records sizes when a divider collapses a pane and sends Enter through the same collapse and expand methods as the Header.
+LayoutRuntime owns the logical shell tree; EditorManager owns the editor topology.
+The same recursive renderer projects both into PaneForge. PaneForge reports measured
+ratios back to the owner rather than maintaining a second persisted geometry model.
+Hidden regions remain mounted, inert and zero-sized. Focus/Zen and panel maximization
+are transient projections; they do not overwrite saved sizes. The Activity Bar,
+Header and Status Bar are fixed chrome supplied through WorkbenchShell snippets.
 
-Each group saves its layout and remembered expanded sizes using `autoSaveId` in the WebKit profile. PaneForge starts the Workbench at its configured defaults when a group has no saved layout. The Sidebar Provider supplies CSS tokens and a shared tooltip provider. Primary width follows its PaneForge parent. [PaneForge persistence](https://paneforge.com/docs/examples/persistent-layouts)
+Milo persists the validated logical shell through LayoutPersistence under
+`milo.workbench.layout.v1`; standalone hosts supply LayoutStorage. Writes are
+serialized, coalesced and retryable. Reset restores configured geometry and view
+placement. Legacy PaneForge autoSave caches are not used or deleted. Both hosts
+share IDE, Document, Data, Minimal and Custom presets. Custom keeps the current
+layout; the other presets preserve editor sessions and mounted views.
 
 When both sidebars are open, each can use up to half the width left after reserving 360 pixels for the editor and room for the dividers. Widening the window restores the preferred pane widths. Pointer and keyboard resizing start from the displayed width.
 
@@ -103,7 +113,7 @@ actions use the same Tasks action. [Mobile system modules](stages/mobile/system-
 
 Trusted host code contributes a `ViewDescriptor` through `ContributionRegistry`. The registry handles owner-scoped IDs, registration rollback and deactivation. Its `views` subscription is the read-only `ViewRegistry`. A `navigation` descriptor holds an action reference and an activity ID. Its active state can follow the focused editor tab. Drive uses this descriptor for its root and trash rows. A `custom` descriptor selects a primary, secondary or overlay location and supplies an eager Svelte component or a lazy loader. The registration takes serializable metadata and runtime providers separately. Sidebar availability can depend on the existing action context through `when`. Navigation dispatch rechecks the action using the contribution owner.
 
-The active activity forms the primary container. Available secondary contributions form the secondary container. Both use `SidebarPart`, and each component contribution renders in a `ViewPane`. A container with multiple panes has disclosure buttons and keeps each refresh action beside its pane. A single pane uses the container header, with the activity title in Primary and the view title in Secondary. A pane mounts on its first visible expansion. Collapsing it retains its mounted state, and switching containers or removing its contribution disposes its component. The pane’s layout menu moves a pane up or down among its siblings. A primary contribution that opts in with `movable` can move into Secondary or return to its original activity. If an activity’s views have all moved, the Activity Bar opens Secondary. The Workbench moves keyboard focus to the relocated pane’s layout menu. Preferences use view IDs, and the Workbench resolves them against available contributions on each projection. Temporarily deactivated contributions recover their placement when they return. Reset Layout clears collapse, ordering and placement preferences, while PaneForge continues to store pane sizes.
+The active activity forms the primary container. Available secondary contributions form the secondary container. Both use `SidebarPart`, and each component contribution renders in a `ViewPane`. A container with multiple panes has disclosure buttons and keeps each refresh action beside its pane. A single pane uses the container header, with the activity title in Primary and the view title in Secondary. A pane mounts on its first visible expansion. Collapsing it retains its mounted state, and switching containers or removing its contribution disposes its component. The pane’s layout menu moves a pane up or down among its siblings. A primary contribution that opts in with `movable` can move into Secondary or return to its original activity. If an activity’s views have all moved, the Activity Bar opens Secondary. The Workbench moves keyboard focus to the relocated pane’s layout menu. Preferences use view IDs, and the Workbench resolves them against available contributions on each projection. Temporarily deactivated contributions recover their placement when they return. Reset Layout clears collapse, ordering and placement preferences, while LayoutRuntime retains pane sizes in its versioned snapshot.
 
 Container and view actions reference the shared ActionRegistry. A container can put actions in its header, the Create menu or the overflow menu. Navigation views can also declare inline actions. The renderer uses action availability and ownership at dispatch, with metadata for order, label, icon, visibility and destructive intent. An activity contributes to the container header, and the sole view's header actions join it when there is one pane.
 
@@ -142,7 +152,7 @@ The component sends selections to the Action dispatcher. The Contribution Regist
 
 ## UI standards
 
-Desktop starts at compact density and Android starts at touch density. The platform resolves the stored light, dark or system preference and the document provides inherited density tokens to both shells. Keep the existing Workbench geometry for header, activity bar, editor tabs and status bar. Native title hints, such as full labels on truncated tabs, follow the webview's timing. [Design system](DESIGN_SYSTEM.md)
+Desktop starts at compact density and Android starts at touch density. AppearanceRuntime resolves shell/editor themes and instance-scoped semantic/appearance variables for Desktop and standalone hosts, including their portaled UI. The native platform receives the resolved light/dark scheme for system integration. Frozen Android retains its existing theme adapter. Keep the existing Workbench geometry for header, activity bar, editor tabs and status bar. Native title hints, such as full labels on truncated tabs, follow the webview's timing. [Design system](DESIGN_SYSTEM.md)
 
 ## Tab and editor model
 

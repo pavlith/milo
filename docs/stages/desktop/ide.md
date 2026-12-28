@@ -4,7 +4,61 @@ The desktop target is a host-neutral `@pavlith/ide` with
 `@milo-platform/workbench` providing Milo adapters. Existing mobile code remains frozen.
 Plugin permission boundaries and owner-scoped cleanup remain host responsibilities.
 
-## Current handoff — IDE04–IDE15 final consolidation
+## Current handoff — IDE16–IDE24 universal Workbench
+
+Baseline: `a7fc2ecc` on `dev`, refreshed before editing with a clean tree.
+
+| Stage | Implementation |
+| --- | --- |
+| IDE16 | Both hosts compose WorkbenchShell, WorkbenchHeader, ActivityBar, BottomPanel and StatusBar. Native controls, brand, services and plugin permissions remain in host adapters. |
+| IDE17 | Milo shell geometry now uses LayoutRuntime and the existing recursive renderer. Hidden panes remain mounted; logical snapshots own persistence, measured sizes, collapse and reset. Focus/Zen and IDE/Document/Data/Minimal/Custom presets share the runtime. |
+| IDE18 | One EditorArea, EditorGroup, EditorTabs, toolbar, tab menu and EditorRenderer. The file adapter supplies document operations, breadcrumbs and extra actions. Manager-scoped drag payloads reject foreign/stale tabs; closing one shared resource view preserves its draft. |
+| IDE19 | Both file-host palette/Quick Open and contribution hosts use CommandCenter, SearchRegistry and CommandPicker. Quick Access/action pickers use the same picker composition. Chords, overrides and registered shortcuts use ShortcutResolver. |
+| IDE20 | AppearanceRuntime owns Themes/ThemeRegistry, Preferences and validated UserThemes for both hosts. Shared settings support theme import, shell/editor themes, density, typography, icons, radius, spacing and reduced motion. Native scheme notification is a host adapter. |
+| IDE21 | InteractiveTree adds ordered range/additive selection, keyboard selection, reveal, inline rename, drop placement, cancellable loading and optional incremental root rendering. Pages, Drive and Mail retain their existing shared TreeView/SidebarTreeItem/drag contracts and domain pagination/revision checks. |
+| IDE22 | Desktop consumers import IDE runtime directly. Frozen mobile adapters remain. Removed PaneForge visibility/reset/initialization helpers and standalone tab/panel/header/status compositions. Shared external versions use the root catalog. Linux builds bypass Wake's frontend-only cache so package-source changes reach the binary. |
+| IDE23 | Public shell, layout/runtime and appearance entrypoints have compiled ESM/declarations. Existing isolated tarball acceptance retains optional companion-package artifacts via IDE_ARTIFACTS. |
+| IDE24 | Automated acceptance passed; interactive native/provider limits remain below. |
+
+Milo stores the logical shell under `milo.workbench.layout.v1`, appearance under
+`milo.appearance.v1` and validated imported themes under `milo.themes.v1`. Existing
+editor sessions and owner-scoped contribution/view preferences keep their existing
+storage contracts. Invalid new snapshots fail before replacement; pre-release
+PaneForge caches are no longer geometry authorities and are not deleted.
+
+Verification on the final implementation:
+
+- IDE check, 90 unit tests, demo build, isolated tarball shell acceptance and 15
+  Chromium tests passed. One initial `task ide:verify` attempt reached package
+  acceptance; after correcting prefix/accessibility expectations and actual palette
+  focus restoration, only affected tasks were repeated. Final component tasks
+  `ide:check`, `ide:test`, `ide:test:package` and `ide:test:browser` passed separately.
+- Complete `task linux:verify` passed: frontend check/build, all 465 frontend tests,
+  Go/SDK and first-party plugin verification, native build, plugin packages and
+  binding drift. Subsequent shortcut/focus fixes passed affected checks; final
+  `task build` rebuilt all six steps with `--force` after the cache fix.
+- `task i18n:check`, `task ai:check`, YAML/docs/instruction validation and
+  `git diff --check` passed. No generated binding changes.
+- Verified companion tarballs are retained in `bin/ide-packages/`: theme, UI,
+  data-contract, View and IDE. Nothing was published to npm or a public release.
+
+Implementation: `0bfe6276`; isolated host/command/tree acceptance: `caff200e`;
+Russian physical-key modifier regression: `1fd55846`; native cache correctness:
+`66decf55`. The final documentation commit records these results.
+
+New browser coverage exercises both complete file hosts and a contribution host,
+matching restored IDs in separate runtimes, mounted drafts through Focus/Zen/panel
+maximization, visibility restoration, palette focus and keyboard tree selection/
+inline rename. Imported themes retain bounded validation and write-before-publish.
+
+
+Objective limits: Chromium automation does not verify interactive GNOME/Wayland/
+WebKitGTK, real plugin/AI accounts or physical contrast. Monaco retains its documented
+page-global theme coordinator. PaneForge 1.0.2 retains the shipped patch; no upstream
+replacement or dependency upgrade is assumed. Domain trees retain bounded remote
+pagination rather than an unmeasured virtualization migration. Android remains frozen.
+
+## IDE04–IDE15 acceptance baseline
 
 Baseline: `74c97d46` on `dev`; the branch was refreshed with no parallel changes.
 The baseline had already converged text editors, extensions and command dispatch
