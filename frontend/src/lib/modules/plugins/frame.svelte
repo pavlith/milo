@@ -19,6 +19,7 @@
         subscribeAnchor,
         acknowledgeAnchor,
         attachRefresh,
+        attachEvictionGuard,
         refreshView,
         surfaceState,
         columnPreferences,
@@ -40,6 +41,7 @@
         subscribeAnchor?: (listener: (anchor: import("./editor-anchors").EditorAnchor) => void) => () => void;
         acknowledgeAnchor?: (id: unknown) => void;
         attachRefresh?: (handler: () => void | Promise<void>) => () => void;
+        attachEvictionGuard?: (guard: () => boolean) => () => void;
         refreshView?: (id: string) => void;
         columnPreferences: ReturnType<typeof import("./column-preferences").pluginColumnPreferences>;
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
@@ -99,6 +101,10 @@
         let detachRefresh: (() => void) | undefined;
         let refreshID = 0;
         let finishRefresh: (() => void) | undefined;
+        let evictionAllowed = false;
+        const detachEvictionGuard = attachEvictionGuard?.(() =>
+            !lifetime.signal.aborted && evictionAllowed && inflight.size === 0 && !finishRefresh
+        );
         let loads = 0;
         let readyTimer: ReturnType<typeof setTimeout> | undefined;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -169,6 +175,10 @@
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.surface.eviction") {
+                    evictionAllowed = surface.kind === "view" && data.allowed === true;
+                    return;
+                }
                 if (data?.type === "milo.surface.ready") {
                     clearTimeout(readyTimer);
                     documentReady = true;
@@ -351,6 +361,7 @@
         cleanup = () => {
             if (lifetime.signal.aborted) return;
             lifetime.abort();
+            detachEvictionGuard?.();
             clearTimeout(readyTimer);
             clearTimeout(handshakeTimer);
             stopResources?.();
