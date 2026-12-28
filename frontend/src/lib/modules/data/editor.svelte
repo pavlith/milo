@@ -1,9 +1,9 @@
 <script lang="ts">
     import { dataFieldResources } from "./resources";
-    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
     import { untrack } from "svelte";
     import { DataExplorer } from "@milo-platform/view/data";
-    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
+    import type { EditorRendererProps } from "@pavlith/ide/runtime/editors/registry";
     import { language } from "$lib/i18n";
     import { dataClient, catalogRevision, invalidateDataCatalog } from "./client";
     import type { DataSession } from "./session";

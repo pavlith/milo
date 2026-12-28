@@ -1,0 +1,17 @@
+export { default as WorkbenchShell } from './components/workbench-shell.svelte';
+export { default as WorkbenchHeader } from './components/workbench-header.svelte';
+export { default as ActivityBar } from './components/left-sidebar.svelte';
+export { default as ContributionLayout } from './components/workbench-layout.svelte';
+export { default as SidebarPart } from './components/sidebar-part.svelte';
+export { default as ViewPane } from './components/view-pane.svelte';
+export { default as BottomPanel } from './components/panel.svelte';
+export { default as StatusBar } from './components/status-bar.svelte';
+export { default as EditorArea } from './components/editor-area/editor-area.svelte';
+export { default as EditorGroup } from './components/editor-area/editor-group.svelte';
+export { default as EditorRenderer } from './components/editor-area/editor-renderer.svelte';
+export { default as EditorTabMenu } from './components/editor-area/editor-tab.svelte';
+export { default as EditorCloseDialog } from './components/editor-area/close-dialog.svelte';
+export { default as CommandCenter } from './components/command.svelte';
+export { EditorTabs, EditorToolbar } from '@milo-platform/ui/editor-tabs';
+export { CommandPicker as CommandSurface } from '@milo-platform/ui/command';
+export { provideWorkbenchPresentation } from '../shared/components/context';

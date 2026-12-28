@@ -4,10 +4,10 @@
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { DataTable } from "@milo-platform/view/table";
     import type { TableColumn } from "@milo-platform/view/table";
-    import type { PanelProps } from "@milo-platform/workbench/contributions";
+    import type { PanelProps } from "@pavlith/ide/runtime/contributions";
     import { language, t } from "$lib/i18n";
-    import { useActions } from "@milo-platform/workbench/actions/context";
-    import { actionIDs } from "@milo-platform/workbench/actions/ids";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
+    import { actionIDs } from "@pavlith/ide/runtime/actions/ids";
     import { ArrowDownToLine, Copy, Trash2 } from "@lucide/svelte";
     import { copyLogText } from "$lib/platform/desktop/services";
     import { Portal } from "bits-ui";

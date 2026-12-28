@@ -16,8 +16,7 @@ import { Dialogs } from './dialogs.svelte';
 import { parseSettings } from '../settings/settings';
 import { Layout } from './layout.svelte';
 import { Notifications } from './notifications.svelte';
-import { UserThemes } from '../settings/user-themes.svelte';
-import { Themes } from '../settings/themes.svelte';
+import { AppearanceRuntime } from '../settings/appearance.svelte';
 import { Commands } from '../commands/registry.svelte';
 import { Explorer } from '../explorer/state.svelte';
 import type { Editors } from '../editor/monaco.svelte';
@@ -99,9 +98,16 @@ export class WorkbenchState {
     quickAccess = new QuickAccess();
     quickOpen = $state(false);
     events = new Events((error) => this.output.push(String(error)));
-    readonly editorState = new EditorState(this.events, () => { this.maximized = false; }, createWorkbenchRuntime({
-        context: () => this.actionContext(), report: failure => this.output.push(String(failure)),
-    }));
+    readonly editorState = new EditorState(
+        this.events,
+        () => {
+            this.maximized = false;
+        },
+        createWorkbenchRuntime({
+            context: () => this.actionContext(),
+            report: (failure) => this.output.push(String(failure)),
+        })
+    );
     readonly runtime = this.editorState.runtime;
 
     activity = new ActivityBar(this);
@@ -110,8 +116,13 @@ export class WorkbenchState {
     search = new Search(this.events);
     prefs = new Preferences((previous, next) => this.events.emit('locale', previous, next));
     icons = new IconThemes(this.prefs);
-    themes = new Themes(this.prefs, this.events);
-    readonly userThemes: UserThemes;
+    readonly appearance: AppearanceRuntime;
+    get themes() {
+        return this.appearance.themes;
+    }
+    get userThemes() {
+        return this.appearance.userThemes;
+    }
     extensions = new Contributions(this);
     editorEntry = $state.raw<import('svelte').Component<{ bench: WorkbenchState }>>();
     defaultActions = $state.raw<import('../extensions/contributions.svelte').Command[]>([]);
@@ -143,11 +154,19 @@ export class WorkbenchState {
         this.prefs.locale = workspace.defaultLocale ?? 'en';
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);
-        this.userThemes = new UserThemes(this.themes, this.prefs, this.lifetime.signal, workspace.themeStorage);
-        this.editorState.editorType = file => this.extensions.editorType(file);
-        this.editorState.editorView = type => this.extensions.editorView(type);
-        this.editorState.resourceOf = file => file === this.settingsFile ? 'settings:' : 'file:' + file.path;
-        this.editorState.resolveDocument = ref => ref === 'settings:' ? this.settingsFile : this.files.find(file => 'file:' + file.path === ref);
+        this.appearance = new AppearanceRuntime({
+            prefs: this.prefs,
+            events: this.events,
+            themeStorage: workspace.themeStorage,
+        });
+        this.editorState.editorType = (file) => this.extensions.editorType(file);
+        this.editorState.editorView = (type) => this.extensions.editorView(type);
+        this.editorState.resourceOf = (file) =>
+            file === this.settingsFile ? 'settings:' : 'file:' + file.path;
+        this.editorState.resolveDocument = (ref) =>
+            ref === 'settings:'
+                ? this.settingsFile
+                : this.files.find((file) => 'file:' + file.path === ref);
         this.editorState.getEditors = () => this.editors;
         this.lifetime.add(() => this.runtime.lifetime.dispose());
         this.api = createWorkbenchAPI(this);
@@ -155,9 +174,8 @@ export class WorkbenchState {
         this.lifetime.add(() => this.diagnostics.clear());
         this.lifetime.add(() => this.quickAccess.dispose());
         this.lifetime.add(() => this.dialogs.dispose());
-        this.lifetime.add(() => this.themes.dispose());
+        this.lifetime.add(() => this.appearance.dispose());
         this.lifetime.add(() => this.extensions.dispose());
-        this.lifetime.add(() => this.userThemes.dispose());
         if (this.files.length) this.open(this.files[0]);
         this.layout.initialize(workspace.layoutStorage);
         this.lifetime.add(() => this.layout.dispose());
@@ -167,10 +185,22 @@ export class WorkbenchState {
         return this.lifetime.dispose();
     }
 
-    translate = (text: DisplayText) => typeof text === 'string' ? this.prefs.t(text) : (this.prefs.locale === 'ru' ? text.ru : undefined) ?? text.en;
+    translate = (text: DisplayText, ...args: (string | number)[]) => {
+        const value =
+            typeof text === 'string'
+                ? this.prefs.t(text)
+                : ((this.prefs.locale === 'ru' ? text.ru : undefined) ?? text.en);
+        return value.replace(/\{(\d+)\}/g, (match, index) =>
+            args[Number(index)] === undefined ? match : String(args[Number(index)])
+        );
+    };
 
     private actionContext(): ActionContext {
-        const layer = actionLayer(!!this.dialogs.current, this.palette || this.quickOpen, this.quickOpen ? '' : '>');
+        const layer = actionLayer(
+            !!this.dialogs.current,
+            this.palette || this.quickOpen,
+            this.quickOpen ? '' : '>'
+        );
         const flags: ContextFlag[] = [layer, 'group'];
         if (this.runtime.manager.focusedGroup.activeId) flags.push('editor');
         if (this.runtime.manager.state.groups.length > 1) flags.push('multiple-groups');
@@ -189,15 +219,22 @@ export class WorkbenchState {
         const replacement = search.replacement;
         const options = JSON.stringify(search.options);
         if (!(await this.dialogs.confirm(this.prefs.t('search.replaceAll') + '?'))) return;
-        if (this.lifetime.disposed || this.changing || this.saving ||
-            search.query !== query || search.replacement !== replacement ||
-            JSON.stringify(search.options) !== options) return;
+        if (
+            this.lifetime.disposed ||
+            this.changing ||
+            this.saving ||
+            search.query !== query ||
+            search.replacement !== replacement ||
+            JSON.stringify(search.options) !== options
+        )
+            return;
         const files = [...new Set(this.matches.map((match) => match.file))];
         if (!files.length) return;
         this.events.emit('replaceAll', query, replacement);
         search.replace(files);
         for (const file of files)
-            if (this.dirty(file) && !this.groups.some((group) => group.tabs.includes(file))) this.open(file);
+            if (this.dirty(file) && !this.groups.some((group) => group.tabs.includes(file)))
+                this.open(file);
     }
 
     addDocument(file: Document) {
@@ -206,7 +243,11 @@ export class WorkbenchState {
     cloneGroup(source = this.current): Group {
         return this.editorState.clone(source);
     }
-    runEditorAction(item: import('../extensions/contributions.svelte').Command, group = this.current, file?: Document) {
+    runEditorAction(
+        item: import('../extensions/contributions.svelte').Command,
+        group = this.current,
+        file?: Document
+    ) {
         if (!this.groups.includes(group)) return;
         if (file) this.open(file, group);
         else this.current = group;

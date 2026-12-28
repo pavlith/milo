@@ -6,9 +6,9 @@
     import * as Popover from "@milo-platform/ui/popover";
     import { Toaster } from "@milo-platform/ui/sonner";
     import { ListView } from "@milo-platform/view/list";
-    import { useActions } from "@milo-platform/workbench/actions/context";
-    import { actionIDs } from "@milo-platform/workbench/actions/ids";
-    import { titleOf } from "@milo-platform/workbench/actions/registry";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
+    import { actionIDs } from "@pavlith/ide/runtime/actions/ids";
+    import { titleOf } from "@pavlith/ide/runtime/actions/registry";
     import { dateTime, t } from "$lib/i18n";
     import { Bell, Check, CheckCheck, CircleAlert, CircleCheck, Info, Trash2, TriangleAlert, X } from "@lucide/svelte";
     import { onDestroy } from "svelte";

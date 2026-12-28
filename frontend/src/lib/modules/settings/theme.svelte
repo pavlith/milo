@@ -1,10 +1,17 @@
 <script lang="ts">
+    import type { AppearanceRuntime } from '@pavlith/ide/appearance';
     import { usePlatform } from "$lib/platform/context";
-    import { normalizeTheme } from "$lib/platform/environment";
     import { useSystemState } from "$lib/modules/system-state";
     import { preference, themeID } from "./state";
     const { settings } = useSystemState();
-
     const { theme } = usePlatform();
-    $effect(() => theme.setMode(normalizeTheme(preference($settings, themeID)?.value.text)));
+    let { appearance, restored }: { appearance: AppearanceRuntime; restored: boolean } = $props();
+    let previous: string | undefined;
+    $effect(() => {
+        const value = preference($settings, themeID)?.value.text;
+        if (!value || value === previous) return;
+        if (previous !== undefined || !restored) appearance.prefs.theme = value === 'light' ? 'vs' : value === 'dark' ? 'vs-dark' : 'system';
+        previous = value;
+    });
+    $effect(() => theme.setMode(appearance.themes.getColorThemeMode()));
 </script>

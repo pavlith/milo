@@ -1,31 +1,34 @@
 <script lang="ts">
-    import type { SidebarLocation } from "./sidebar-views.ts";
-    import type { Activity } from "@pavlith/ide/runtime/contributions";
-    import * as Sidebar from "@milo-platform/ui/sidebar";
-    import { useActions } from "@pavlith/ide/runtime/actions/context";
-    import { useWorkbenchPresentation } from "@pavlith/ide/presentation/context";
+    import type { Snippet } from 'svelte';
+    import type { SidebarLocation } from './sidebar-views.ts';
+    import type { Activity } from '@pavlith/ide/runtime/contributions';
+    import * as Sidebar from '@milo-platform/ui/sidebar';
+    import { useActions } from '@pavlith/ide/runtime/actions/context';
+    import { useWorkbenchPresentation } from '@pavlith/ide/presentation/context';
     const { translate: t } = useWorkbenchPresentation();
-    import { LayoutGrid } from "@lucide/svelte";
+    import { LayoutGrid } from '@lucide/svelte';
 
     let {
-        activities,
-        isSelected,
-        locationFor,
-        isOpen,
-        select,
+        activities = [],
+        children,
+        isSelected = () => false,
+        locationFor = () => undefined,
+        isOpen = () => false,
+        select = () => {},
     }: {
-        activities: readonly Activity[];
-        isSelected: (activity: Activity) => boolean;
-        locationFor: (activity: Activity) => SidebarLocation | undefined;
-        isOpen: (location: SidebarLocation) => boolean;
-        select: (activity: Activity) => void;
+        activities?: readonly Activity[];
+        children?: Snippet;
+        isSelected?: (activity: Activity) => boolean;
+        locationFor?: (activity: Activity) => SidebarLocation | undefined;
+        isOpen?: (location: SidebarLocation) => boolean;
+        select?: (activity: Activity) => void;
     } = $props();
     const actions = useActions();
-    const actionDisabled = (action: NonNullable<Activity["action"]>, owner: string) => {
+    const actionDisabled = (action: NonNullable<Activity['action']>, owner: string) => {
         $actions;
-        return actions.status(action, owner) !== "enabled";
+        return actions.status(action, owner) !== 'enabled';
     };
-    const buttonClass = "relative h-8 justify-center p-0";
+    const buttonClass = 'relative h-8 justify-center p-0';
     const activityButtonClass = `${buttonClass} aria-[current=true]:before:bg-primary aria-[current=true]:before:absolute aria-[current=true]:before:inset-y-2 aria-[current=true]:before:start-0 aria-[current=true]:before:w-0.5 aria-[current=true]:before:rounded-full`;
 </script>
 
@@ -40,10 +43,10 @@
         <Sidebar.MenuButton
             class={ref ? buttonClass : activityButtonClass}
             isActive={open}
-            aria-current={selected ? "true" : undefined}
+            aria-current={selected ? 'true' : undefined}
             aria-expanded={location ? open : undefined}
             aria-controls={location}
-            aria-haspopup={ref ? "dialog" : undefined}
+            aria-haspopup={ref ? 'dialog' : undefined}
             aria-label={label}
             tooltipContent={label}
             disabled={ref && actionDisabled(ref, activity.owner)}
@@ -56,21 +59,23 @@
 
 {#snippet activityList(footer: boolean)}
     <Sidebar.Menu class="gap-1">
-        {#each activities.filter(({ placement }) => (placement === "footer") === footer) as activity (activity.id)}
+        {#each activities.filter(({ placement }) => (placement === 'footer') === footer) as activity (activity.id)}
             {@render activityButton(activity)}
         {/each}
     </Sidebar.Menu>
 {/snippet}
 
 <Sidebar.Root data-region="left" class="w-activity-bar shrink-0 border-e">
-    <Sidebar.Content>
-        <Sidebar.Group class="px-1.5 py-2" role="navigation" aria-label={$t("workbench.left")}>
-            <Sidebar.GroupContent>
-                {@render activityList(false)}
-            </Sidebar.GroupContent>
-        </Sidebar.Group>
-    </Sidebar.Content>
-    <Sidebar.Footer class="shrink-0 px-1.5 py-2">
-        {@render activityList(true)}
-    </Sidebar.Footer>
+    {#if children}{@render children()}{:else}
+        <Sidebar.Content>
+            <Sidebar.Group class="px-1.5 py-2" role="navigation" aria-label={$t('workbench.left')}>
+                <Sidebar.GroupContent>
+                    {@render activityList(false)}
+                </Sidebar.GroupContent>
+            </Sidebar.Group>
+        </Sidebar.Content>
+        <Sidebar.Footer class="shrink-0 px-1.5 py-2">
+            {@render activityList(true)}
+        </Sidebar.Footer>
+    {/if}
 </Sidebar.Root>

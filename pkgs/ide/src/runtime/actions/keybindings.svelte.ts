@@ -1,5 +1,9 @@
+import { ShortcutResolver } from './shortcuts.ts';
 import { SvelteMap } from 'svelte/reactivity';
-export interface KeybindingCommand { id: string; shortcut?: string; }
+export interface KeybindingCommand {
+    id: string;
+    shortcut?: string;
+}
 
 export interface KeyStroke {
     ctrlKey: boolean;
@@ -21,17 +25,18 @@ function parse(part: string): KeyStroke {
 }
 export class Keybindings<T extends KeybindingCommand> {
     private overrides = new SvelteMap<string, string>();
-    private prefix = '';
-    private expires = 0;
+    private readonly resolver = new ShortcutResolver();
     private readonly items: () => T[];
-    constructor(items: () => T[]) { this.items = items; }
+    constructor(items: () => T[]) {
+        this.items = items;
+    }
     set(id: string, shortcut: string) {
         this.overrides.set(id, shortcut);
     }
     reset(id?: string) {
         if (id) this.overrides.delete(id);
         else this.overrides.clear();
-        this.prefix = '';
+        this.resolver.reset();
     }
     shortcut(item: T) {
         return this.overrides.get(item.id) ?? item.shortcut ?? '';
@@ -60,40 +65,15 @@ export class Keybindings<T extends KeybindingCommand> {
         );
     }
     match(event: KeyboardEvent) {
-        if (
-            event.defaultPrevented ||
-            event.isComposing ||
-            ['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)
-        )
-            return;
-        const key = event.code.startsWith('Key') ? event.code.slice(3) : event.key.toUpperCase();
-        const stroke = [
-            event.ctrlKey || event.metaKey ? 'CTRL' : '',
-            event.altKey ? 'ALT' : '',
-            event.shiftKey ? 'SHIFT' : '',
-            key,
-        ]
-            .filter(Boolean)
-            .join('+');
-        const previous = Date.now() < this.expires ? this.prefix : '';
-        this.prefix = '';
-        const commands = this.items();
-        for (const candidate of previous ? [previous + ' ' + stroke, stroke] : [stroke]) {
-            const match = commands.find((item) => this.shortcut(item).toUpperCase() === candidate);
-            if (match) return match;
-            if (
-                commands.some((item) =>
-                    this.shortcut(item)
-                        .toUpperCase()
-                        .startsWith(candidate + ' ')
-                )
-            ) {
-                this.prefix = candidate;
-                this.expires = Date.now() + 1500;
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-            }
-        }
+        return this.resolver.resolve(
+            event,
+            this.items().map((item, index) => ({
+                value: item,
+                shortcut: this.shortcut(item),
+                priority: -index,
+            })),
+            typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform),
+            true
+        );
     }
 }

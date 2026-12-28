@@ -4,19 +4,31 @@ import type { ExpandedSize, LayoutNode, LayoutRegion, LayoutSplit, LayoutSnapsho
 /** Default canonical shell; editor membership is projected from the editor runtime. */
 export function createWorkbenchLayout(): LayoutSnapshot {
     const flex: ExpandedSize = { unit: 'flex', value: 1 };
-    const region = (id: string, hidden: boolean, size: ExpandedSize): LayoutRegion =>
-        ({ kind: 'region', id, hidden, size });
+    const region = (id: string, hidden: boolean, size: ExpandedSize): LayoutRegion => ({
+        kind: 'region',
+        id,
+        hidden,
+        size,
+    });
     return {
         version: 1,
         root: {
-            kind: 'split', id: 'workbench', direction: 'horizontal', hidden: false, size: flex,
+            kind: 'split',
+            id: 'workbench',
+            direction: 'horizontal',
+            hidden: false,
+            size: flex,
             children: [
-                region('primary-sidebar', false, { unit: 'percent', value: 22 }),
+                region('primary-sidebar', false, { unit: 'percent', value: 20 }),
                 {
-                    kind: 'split', id: 'main', direction: 'vertical', hidden: false, size: flex,
+                    kind: 'split',
+                    id: 'main',
+                    direction: 'vertical',
+                    hidden: false,
+                    size: flex,
                     children: [
                         region('editor', false, flex),
-                        region('bottom-panel', true, { unit: 'percent', value: 25 }),
+                        region('bottom-panel', true, { unit: 'percent', value: 26 }),
                     ],
                 },
                 region('secondary-sidebar', true, { unit: 'percent', value: 22 }),
@@ -27,7 +39,11 @@ export function createWorkbenchLayout(): LayoutSnapshot {
 }
 
 /** Preserve the old snapshot on rejection; clear focus if a hidden ancestor obscures it. */
-export function changeVisibility(snapshot: LayoutSnapshot, id: string, hidden: boolean): LayoutSnapshot | null {
+export function changeVisibility(
+    snapshot: LayoutSnapshot,
+    id: string,
+    hidden: boolean
+): LayoutSnapshot | null {
     const draft = parseLayoutSnapshot(snapshot);
     if (!draft) return null;
     const node = findLayoutNode(draft.root, id);
@@ -41,11 +57,20 @@ export function changeVisibility(snapshot: LayoutSnapshot, id: string, hidden: b
 }
 
 /** Reorder siblings without changing IDs, sizes, or the topology of their descendants. */
-export function reorderLayoutChildren(snapshot: LayoutSnapshot, id: string, order: readonly string[]): LayoutSnapshot | null {
+export function reorderLayoutChildren(
+    snapshot: LayoutSnapshot,
+    id: string,
+    order: readonly string[]
+): LayoutSnapshot | null {
     const draft = parseLayoutSnapshot(snapshot);
     if (!draft) return null;
     const parent = findLayoutNode(draft.root, id);
-    if (parent?.kind !== 'split' || order.length !== parent.children.length || new Set(order).size !== order.length) return null;
+    if (
+        parent?.kind !== 'split' ||
+        order.length !== parent.children.length ||
+        new Set(order).size !== order.length
+    )
+        return null;
     const byId = new Map(parent.children.map((child) => [child.id, child]));
     const children = order.map((child) => byId.get(child));
     if (children.some((child) => child === undefined)) return null;
@@ -62,7 +87,11 @@ function validateEdit(draft: LayoutSnapshot): LayoutSnapshot | null {
     return parseLayoutSnapshot(draft);
 }
 
-export function changeCollapsed(snapshot: LayoutSnapshot, id: string, collapsed: boolean): LayoutSnapshot | null {
+export function changeCollapsed(
+    snapshot: LayoutSnapshot,
+    id: string,
+    collapsed: boolean
+): LayoutSnapshot | null {
     const draft = parseLayoutSnapshot(snapshot);
     if (!draft || draft.root.id === id) return null;
     const node = findLayoutNode(draft.root, id);
@@ -78,10 +107,19 @@ export function changeCollapsed(snapshot: LayoutSnapshot, id: string, collapsed:
 }
 
 /** A resize of a collapsed node updates its eventual expanded size, not visibility. */
-export function changeSize(snapshot: LayoutSnapshot, id: string, size: ExpandedSize): LayoutSnapshot | null {
+export function changeSize(
+    snapshot: LayoutSnapshot,
+    id: string,
+    size: ExpandedSize
+): LayoutSnapshot | null {
     const draft = parseLayoutSnapshot(snapshot);
-    if (!draft || draft.root.id === id || !size ||
-        (size.unit !== 'percent' && size.unit !== 'px' && size.unit !== 'flex')) return null;
+    if (
+        !draft ||
+        draft.root.id === id ||
+        !size ||
+        (size.unit !== 'percent' && size.unit !== 'px' && size.unit !== 'flex')
+    )
+        return null;
     const node = findLayoutNode(draft.root, id);
     if (!node) return null;
     const nextSize: ExpandedSize = { unit: size.unit, value: size.value };
@@ -112,7 +150,12 @@ function parentOf(root: LayoutNode, id: string): LayoutSplit | undefined {
 /** Move an existing node into a split. Index is in the destination after removal.
  * Reject moves that would leave a unary split; topology normalization belongs to the renderer migration.
  */
-export function moveLayoutNode(snapshot: LayoutSnapshot, id: string, targetId: string, index: number): LayoutSnapshot | null {
+export function moveLayoutNode(
+    snapshot: LayoutSnapshot,
+    id: string,
+    targetId: string,
+    index: number
+): LayoutSnapshot | null {
     const draft = parseLayoutSnapshot(snapshot);
     if (!draft || !Number.isSafeInteger(index) || index < 0) return null;
     const source = parentOf(draft.root, id);

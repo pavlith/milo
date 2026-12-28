@@ -1,5 +1,5 @@
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import type { ActionRegistry, Reference } from "@milo-platform/workbench/actions/registry";
+import type { ActionRegistry, Reference } from "@pavlith/ide/runtime/actions/registry";
 
 export const graphOwner = "milo.graph";
 export const graphEditorID = "milo.graph.graph";

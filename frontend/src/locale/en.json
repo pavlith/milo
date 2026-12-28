@@ -662,5 +662,11 @@
     "data.save": "Save",
     "data.actions": "Collection actions",
     "data.openCollection": "Open collection",
-    "data.providers": "Providers"
+    "data.providers": "Providers",
+    "layout.preset.ide": "IDE",
+    "layout.preset.document": "Document workspace",
+    "layout.preset.data": "Data workspace",
+    "layout.preset.minimal": "Minimal",
+    "layout.preset.custom": "Custom",
+    "workbench.layout.zen": "Zen mode"
 }

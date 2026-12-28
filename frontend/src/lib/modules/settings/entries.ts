@@ -2,7 +2,7 @@ import { sortBy } from "@milo-platform/view/sorting";
 import { filterByText, searchTerms } from "@milo-platform/view/filtering";
 import { groupBy } from "@milo-platform/view/grouping";
 import type { Translate } from "../../i18n.ts";
-import type { SettingsPage } from "@milo-platform/workbench/contributions";
+import type { SettingsPage } from "@pavlith/ide/runtime/contributions";
 import type { PreferenceStorage } from "../../platform/types.ts";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 

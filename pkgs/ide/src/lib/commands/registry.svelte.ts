@@ -1,3 +1,4 @@
+import { rankMatches, searchTerms } from '../../runtime/search/fuzzy';
 import { resolveShortcut } from '../../runtime/actions/shortcuts';
 import { editableControl } from '../../runtime/actions/context';
 import { titleOf, type Action } from '../../runtime/actions/registry';
@@ -8,11 +9,16 @@ import { constants as ids } from './constants';
 import type { Command } from '../extensions/contributions.svelte';
 import type { WorkbenchState } from '../workbench/state.svelte';
 
-export interface MenuGroup { id: string; title: string; items: Command[]; }
+export interface MenuGroup {
+    id: string;
+    title: string;
+    items: Command[];
+}
 
 function flattenMenus(groups: readonly MenuGroup[]): Command[] {
-    const visit = (items: readonly Command[]): Command[] => items.flatMap(item => [item, ...visit(item.children ?? [])]);
-    return groups.flatMap(group => visit(group.items));
+    const visit = (items: readonly Command[]): Command[] =>
+        items.flatMap((item) => [item, ...visit(item.children ?? [])]);
+    return groups.flatMap((group) => visit(group.items));
 }
 
 export class Commands {
@@ -23,36 +29,146 @@ export class Commands {
     private readonly metadata = new WeakMap<Action, Command>();
     private readonly externalSources = new WeakMap<Command, Action>();
     private readonly registered = new WeakMap<Command, { id: string; owner: string }>();
-    private readonly invocations = new Map<string, { item: Command; args: unknown[]; result?: unknown }>();
+    private readonly invocations = new Map<
+        string,
+        { item: Command; args: unknown[]; result?: unknown }
+    >();
     constructor(private bench: WorkbenchState) {
-        bench.lifetime.add(bench.runtime.actions.subscribe(() => { this.revision++; }));
-        bench.lifetime.add(() => this.invocations.clear());
+        bench.lifetime.add(
+            bench.runtime.actions.subscribe(() => {
+                this.revision++;
+            })
+        );
+        bench.lifetime.add(() => {
+            this.invocations.clear();
+            for (const entry of this.defaultsGraph.values()) entry.release();
+            this.defaultsGraph.clear();
+        });
     }
     get contributed() {
         this.revision;
-        return new Map(this.bench.runtime.actions.list().flatMap(action => {
-            const command = action.owner === 'ide.facade' ? undefined : this.metadata.get(action);
-            return command ? [[command.id, command] as const] : [];
-        }));
+        return new Map(
+            this.bench.runtime.actions.list().flatMap((action) => {
+                const command = action.owner === 'ide.facade' ? undefined : this.metadata.get(action);
+                return command ? [[command.id, command] as const] : [];
+            })
+        );
     }
     register(item: Command, owner: string) {
         if (this.contributed.has(item.id)) throw Error('Duplicate contribution: ' + item.id);
         const id = owner + '.command-' + ++this.sequence;
         const release = this.bench.runtime.actions.register({
-            id, owner, title: item.title,
+            id,
+            owner,
+            title: item.title,
             enabled: () => !item.disabled && !this.bench.lifetime.disposed,
-            validate: args => Object.keys(args).length === 1 && this.invocations.has(args.call),
-            run: async args => {
-                const invocation = this.invocations.get(args.call)!;
+            validate: (args) =>
+                !Object.keys(args).length ||
+                (Object.keys(args).length === 1 && this.invocations.has(args.call)),
+            run: async (args) => {
+                const invocation = args.call ? this.invocations.get(args.call) : undefined;
                 this.bench.palette = false;
                 this.bench.events.emit('command', item.id);
-                invocation.result = await invocation.item.run(this.bench, ...invocation.args);
+                const result = await (invocation?.item ?? item).run(
+                    this.bench,
+                    ...(invocation?.args ?? [])
+                );
+                if (invocation) invocation.result = result;
             },
         });
         this.metadata.set(this.bench.runtime.actions.lookup(id)!, item);
         this.registered.set(item, { id, owner });
         this.revision++;
         return release;
+    }
+    private readonly defaultsGraph = new Map<
+        string,
+        { item: Command; id: string; release: () => void }
+    >();
+    get builtinCommands() {
+        return this.available.filter(
+            (item) =>
+                !item.children &&
+                (!this.registered.has(item) || this.registered.get(item)?.owner === 'ide.facade')
+        );
+    }
+    syncDefaults(items: readonly Command[]) {
+        const live = new Set(items.map((item) => item.id));
+        for (const [id, entry] of this.defaultsGraph)
+            if (!live.has(id)) {
+                entry.release();
+                this.defaultsGraph.delete(id);
+            }
+        for (const item of items) {
+            const previous = this.defaultsGraph.get(item.id);
+            if (previous) {
+                previous.item = item;
+                this.registered.set(item, { id: previous.id, owner: 'ide.facade' });
+                continue;
+            }
+            const id = 'ide.facade.command-' + ++this.sequence;
+            const entry = { item, id, release: () => {} };
+            entry.release = this.bench.runtime.actions.register({
+                id,
+                owner: 'ide.facade',
+                title: () => entry.item.title,
+                enabled: () => !entry.item.disabled && !this.bench.lifetime.disposed,
+                validate: (args) =>
+                    !Object.keys(args).length ||
+                    (Object.keys(args).length === 1 && this.invocations.has(args.call)),
+                run: async (args) => {
+                    const invocation = args.call ? this.invocations.get(args.call) : undefined;
+                    this.bench.palette = false;
+                    this.bench.events.emit('command', entry.item.id);
+                    const result = await entry.item.run(this.bench, ...(invocation?.args ?? []));
+                    if (invocation) invocation.result = result;
+                },
+            });
+            this.defaultsGraph.set(item.id, entry);
+            this.registered.set(item, { id, owner: 'ide.facade' });
+        }
+    }
+    connectFileSearch() {
+        return this.bench.runtime.contributions.activate('ide.files', (add) => {
+            add(
+                'action',
+                { id: 'ide.files.open', title: 'picker.files.title', listed: false },
+                {
+                    validate: (args) =>
+                        Object.keys(args).length === 1 &&
+                        this.bench.files.some((file) => file.path === args.path),
+                    run: (args) => {
+                        const file = this.bench.files.find((file) => file.path === args.path);
+                        if (file) this.bench.open(file);
+                    },
+                }
+            );
+            add(
+                'searchProvider',
+                {
+                    id: 'ide.files.resources',
+                    label: 'picker.files.title',
+                    scope: 'files',
+                    limit: 25,
+                    timeoutMS: 250,
+                },
+                {
+                    query: (query, limit) =>
+                        rankMatches(
+                            this.bench.files.map((file) => ({ id: file.path, file })),
+                            searchTerms(query),
+                            (item) => [item.file.path]
+                        )
+                            .slice(0, limit)
+                            .map(({ file }) => ({
+                                id: file.path,
+                                title: file.path,
+                                resource: file.path,
+                                action: { id: 'ide.files.open', args: { path: file.path } },
+                            })),
+                }
+            );
+        });
     }
     getConstants() {
         return Object.fromEntries(
@@ -215,9 +331,11 @@ export class Commands {
                 ),
                 c('layout.focus', t('layout.focus'), layout.toggleFocusMode),
                 c('layout.zen', t('layout.zen'), layout.toggleZenMode),
-                c('layout.preset.default', t('layout.preset.default'), () => layout.applyPreset('default')),
-                c('layout.preset.editor', t('layout.preset.editor'), () => layout.applyPreset('editor')),
-                c('layout.preset.review', t('layout.preset.review'), () => layout.applyPreset('review')),
+                ...(['ide', 'document', 'data', 'minimal', 'custom'] as const).map((preset) =>
+                    c('layout.preset.' + preset, t('layout.preset.' + preset), () =>
+                        layout.applyPreset(preset)
+                    )
+                ),
                 c('layout.reset', t('layout.reset'), layout.reset),
             ]),
         ];
@@ -230,20 +348,33 @@ export class Commands {
     ]);
     private externalItems: Command[] = $derived.by(() => {
         this.revision;
-        return this.bench.runtime.actions.list().flatMap(action => {
-            if (action.owner === 'ide.facade' || this.metadata.has(action) || action.listed === false ||
-                this.bench.runtime.actions.status({ id: action.id }, action.owner) !== 'enabled') return [];
-            const item: Command = { id: action.id, title: titleOf(action.title, this.bench.translate), run: () => this.runExternal(action) };
+        return this.bench.runtime.actions.list().flatMap((action) => {
+            if (
+                action.owner === 'ide.facade' ||
+                this.metadata.has(action) ||
+                action.listed === false ||
+                this.bench.runtime.actions.status({ id: action.id }, action.owner) !== 'enabled'
+            )
+                return [];
+            const item: Command = {
+                id: action.id,
+                title: titleOf(action.title, this.bench.translate),
+                run: () => this.runExternal(action),
+            };
             this.externalSources.set(item, action);
             return [item];
         });
     });
-    items: Command[] = $derived([...new Map([
-        ...this.available.filter(
-            (item) => !item.children || item.shortcut || item.id === ids.ACTION_SELECT_LOCALE
-        ),
-        ...this.externalItems,
-    ].map(item => [item.id, item])).values()]);
+    items: Command[] = $derived([
+        ...new Map(
+            [
+                ...this.available.filter(
+                    (item) => !item.children || item.shortcut || item.id === ids.ACTION_SELECT_LOCALE
+                ),
+                ...this.externalItems,
+            ].map((item) => [item.id, item])
+        ).values(),
+    ]);
     get(id: string) {
         return this.available.find((item) => item.id === id);
     }
@@ -267,7 +398,11 @@ export class Commands {
         const invocation = { item, args, result: undefined as unknown };
         this.invocations.set(call, invocation);
         try {
-            const succeeded = await this.bench.runtime.actions.invoke({ id: ref.id, args: { call } }, ref.owner, { signal: this.bench.lifetime.signal });
+            const succeeded = await this.bench.runtime.actions.invoke(
+                { id: ref.id, args: { call } },
+                ref.owner,
+                { signal: this.bench.lifetime.signal }
+            );
             return succeeded ? invocation.result : undefined;
         } finally {
             this.invocations.delete(call);
@@ -276,8 +411,11 @@ export class Commands {
         }
     }
     private async runExternal(action: Action) {
-        if (this.bench.lifetime.disposed || this.bench.runtime.actions.lookup(action.id) !== action) return;
-        const succeeded = await this.bench.runtime.actions.invoke({ id: action.id }, action.owner, { signal: this.bench.lifetime.signal });
+        if (this.bench.lifetime.disposed || this.bench.runtime.actions.lookup(action.id) !== action)
+            return;
+        const succeeded = await this.bench.runtime.actions.invoke({ id: action.id }, action.owner, {
+            signal: this.bench.lifetime.signal,
+        });
         if (succeeded) {
             this.bench.palette = false;
             this.bench.events.emit('command', action.id);
@@ -291,7 +429,13 @@ export class Commands {
             void this.run(item);
         } else {
             const actions = this.bench.runtime.actions;
-            const id = resolveShortcut(actions, event, actions.context(), /Macintosh|Mac OS/.test(navigator.userAgent), editableControl(event.composedPath()[0] ?? event.target));
+            const id = resolveShortcut(
+                actions,
+                event,
+                actions.context(),
+                /Macintosh|Mac OS/.test(navigator.userAgent),
+                editableControl(event.composedPath()[0] ?? event.target)
+            );
             if (id) {
                 event.preventDefault();
                 event.stopPropagation();

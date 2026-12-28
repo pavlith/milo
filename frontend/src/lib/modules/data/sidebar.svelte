@@ -17,7 +17,7 @@
     import { Select } from "@milo-platform/ui/select";
     import { Button } from "@milo-platform/ui/button";
     import type { Collection, CollectionDependencies, CollectionSchema, Group } from "@milo-platform/plugin-ui/data";
-    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
     import { t } from "$lib/i18n";
     import { dataClient, catalogRevision, invalidateDataCatalog } from "./client";
     import { openDataCollectionID, selectedCollection } from "./navigation";

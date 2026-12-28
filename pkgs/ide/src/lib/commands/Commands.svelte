@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { untrack } from 'svelte';
+    import { rankMatches, searchTerms } from '../../runtime/search/fuzzy';
+    import { onMount, untrack } from 'svelte';
     import AppMenu from '../../desktop/components/app-menu.svelte';
     import type { Command } from '../extensions/contributions.svelte';
     import { importFiles } from '../workspace/import-files';
     import QuickAccess from '../monaco/QuickAccess.svelte';
     import QuickOpen from './QuickOpen.svelte';
     import * as Menu from '@milo-platform/ui/menubar';
-    import { CommandPicker } from '@milo-platform/ui/command';
+    import CommandCenter from '../../desktop/components/command.svelte';
     import type { WorkbenchState } from '../workbench/state.svelte';
 
     let picker: HTMLInputElement;
@@ -20,14 +21,13 @@
     let { bench }: { bench: WorkbenchState } = $props();
     const registry = untrack(() => bench.runtime.contributions.menus);
     const t = (key: string) => bench.prefs.t(key);
-    let filter = $state('');
+    let paletteQuery = $state('>');
     let menus = $derived(bench.commands.menus);
-    let commands = $derived(bench.commands.items);
-    let matches = $derived(
-        commands.filter(
-            (item) => !item.disabled && item.title.toLowerCase().includes(filter.toLowerCase())
-        )
-    );
+    onMount(() => bench.commands.connectFileSearch());
+    $effect(() => {
+        const items = bench.commands.builtinCommands;
+        untrack(() => bench.commands.syncDefaults(items));
+    });
     $effect(() => {
         const service = bench.commands;
         const commandPicker = bench.quickAccess.register({
@@ -91,18 +91,7 @@
     </Menu.Root>
     {#if $registry.get(undefined)?.length}<AppMenu menu={registry} />{/if}
 {/if}
-<CommandPicker
-    closeLabel={t('editor.close')}
-    bind:open={bench.palette}
-    bind:query={filter}
-    title={t('menu.commandPalette')}
-    items={matches}
-    keyOf={(item) => item.id}
-    select={(item) => bench.commands.run(item)}
-    empty={t('picker.commands.empty')}
->
-    {#snippet row(item)}{item.title}<kbd>{bench.commands.keybindings.shortcut(item)}</kbd>{/snippet}
-</CommandPicker>
+<CommandCenter bind:open={bench.palette} bind:query={paletteQuery} runtime={bench.runtime} />
 <QuickOpen {bench} />
 
 <QuickAccess

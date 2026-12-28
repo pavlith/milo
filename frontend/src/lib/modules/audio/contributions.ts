@@ -1,5 +1,5 @@
 import { AudioLines } from "@lucide/svelte";
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 
 export const audioSettingsPageID = "milo.audio.settings";
 const sections = ["general", "input", "output", "stt", "tts", "conversation"] as const;

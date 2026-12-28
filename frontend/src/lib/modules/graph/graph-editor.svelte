@@ -4,8 +4,8 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Graph, type GraphCanvasState } from "@milo-platform/view/graph";
-    import { useActions } from "@milo-platform/workbench/actions/context";
-    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
+    import type { EditorRendererProps } from "@pavlith/ide/runtime/editors/registry";
     import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
     import { readRelationTypes, relationLabel, type RelationCatalog } from "./relation-presentation";
     import { language, t } from "$lib/i18n";

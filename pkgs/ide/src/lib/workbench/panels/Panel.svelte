@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BottomPanel from '../../../desktop/components/panel.svelte';
     import NotificationPane from './NotificationPane.svelte';
     import Output from './Output.svelte';
     import Problems from './Problems.svelte';
@@ -27,19 +28,16 @@
     });
 </script>
 
-<div class="h-full overflow-auto">
-    <div class="sticky top-0 flex items-center gap-1 overflow-auto bg-[var(--workbench-sidebar)] p-1">
-        {#each tabs as tab}
-            <Button
-                variant="ghost"
-                size="sm"
-                aria-pressed={bench.panelTab === tab.id}
-                onclick={() => bench.showPanel(tab.id)}
-            >
-                {tab.title}
-            </Button>
-        {/each}
-        <div class="flex-1"></div>
+<BottomPanel
+    panels={tabs}
+    selected={tabs.find((tab) => tab.id === bench.panelTab)}
+    select={(id) => bench.showPanel(id)}
+    open={bench.panel}
+    maximized={bench.maximized}
+    maximize={() => bench.api.panel.toggleMaximize()}
+    close={() => bench.api.panel.close()}
+>
+    {#snippet extraActions()}
         {#if bench.panelTab === 'Notifications' || bench.panelTab === 'Output'}
             <Button
                 variant="ghost"
@@ -50,33 +48,19 @@
                 <Trash2 />
             </Button>
         {/if}
-        <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t(bench.maximized ? 'panel.toolbox.restoreSize' : 'panel.toolbox.maximize')}
-            onclick={() => bench.api.panel.toggleMaximize()}
-        >
-            {#if bench.maximized}<Minimize2 />{:else}<Maximize2 />{/if}
-        </Button>
-        <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('panel.toolbox.closePanel')}
-            onclick={() => bench.api.panel.close()}
-        >
-            <X />
-        </Button>
-    </div>
-    <div class="space-y-1 px-3 py-2 font-mono">
-        {#if bench.panelTab === 'Problems'}
-            <Problems {bench} />
-        {:else if bench.panelTab === 'Output'}
-            <Output lines={bench.output} />
-        {:else if bench.panelTab === 'Notifications'}
-            <NotificationPane {bench} />
-        {:else}
-            {@const view = bench.extensions.views.get(bench.panelTab)}
-            {#if view}<view.component {bench} />{/if}
-        {/if}
-    </div>
-</div>
+    {/snippet}
+    {#snippet renderContent(tab)}
+        <div class="space-y-1 px-3 py-2 font-mono">
+            {#if tab.id === 'Problems'}
+                <Problems {bench} />
+            {:else if tab.id === 'Output'}
+                <Output lines={bench.output} />
+            {:else if tab.id === 'Notifications'}
+                <NotificationPane {bench} />
+            {:else}
+                {@const view = bench.extensions.views.get(tab.id)}
+                {#if view}<view.component {bench} />{/if}
+            {/if}
+        </div>
+    {/snippet}
+</BottomPanel>

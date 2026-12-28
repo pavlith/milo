@@ -1,4 +1,5 @@
 <script lang="ts">
+    import StatusBar from '../../../desktop/components/status-bar.svelte';
     import { Bell, TriangleAlert } from '@lucide/svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
@@ -13,9 +14,7 @@
         <StatusItem {bench} {view} />
     {/each}
 {/snippet}
-<footer
-    class="flex shrink-0 items-center gap-4 border-t border-border px-4 py-1 text-xs text-[color:var(--muted-foreground)]"
->
+<StatusBar>
     {#if bench.builtin.enabled('builtInStatusProblems') && bench.builtin.enabled('builtInPanelProblems')}
         <button
             class="flex items-center gap-1"
@@ -39,4 +38,4 @@
             <Bell size={14} />{bench.notifications.unread}
         </button>
     {/if}
-</footer>
+</StatusBar>

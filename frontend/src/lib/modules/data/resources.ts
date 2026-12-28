@@ -2,7 +2,7 @@ import { language } from "$lib/i18n";
 import { liveResourceLinks, openResourceReference, previewResource } from "@milo-platform/plugin-ui/integrations";
 import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
 import type { FieldResources } from "@milo-platform/view/data";
-import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import type { ActionRegistry } from "@pavlith/ide/runtime/actions/registry";
 import { get } from "svelte/store";
 import { knowledgeResources } from "../graph/resources";
 import { dataClient } from "./client";

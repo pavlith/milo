@@ -14,7 +14,7 @@ import Search from "@lucide/svelte/icons/search";
 import Terminal from "@lucide/svelte/icons/terminal";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import Table from "@lucide/svelte/icons/table";
-import type { ActionIcon } from "@milo-platform/workbench/actions/registry";
+import type { ActionIcon } from "@pavlith/ide/runtime/actions/registry";
 
 export function nativeCommandIcon(icon: string): ActionIcon | undefined {
     switch (icon) {

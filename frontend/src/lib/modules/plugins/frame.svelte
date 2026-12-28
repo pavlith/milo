@@ -46,7 +46,7 @@
         setResourceDirty?: (value: unknown) => boolean;
         setViewSelection?: (resource: unknown) => void;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
-        dialog?: import("@milo-platform/workbench/contributions").DialogProps;
+        dialog?: import("@pavlith/ide/runtime/contributions").DialogProps;
         onDialogHeight?: (height: number) => void;
         subscribeData?: (listener: () => void) => () => void;
         dataChanged?: () => void;

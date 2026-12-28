@@ -1,13 +1,93 @@
-import { editableControl } from "./context.ts";
-import type { ActionContext, ActionRegistry, Binding } from "./registry.ts";
+import { editableControl } from './context.ts';
+import type { ActionContext, ActionRegistry, Binding } from './registry.ts';
 
 const isMac = () => /Macintosh|Mac OS/.test(navigator.userAgent);
 
 export function formatShortcut({ key, shift, alt, noPrimary }: Binding, mac = isMac()): string {
-    const label = key.toLowerCase() === "tab" ? "Tab" : key.toUpperCase();
+    const label = key.toLowerCase() === 'tab' ? 'Tab' : key.toUpperCase();
     return mac
-        ? `${noPrimary ? "" : "⌘"}${alt ? "⌥" : ""}${shift ? "⇧" : ""}${label}`
-        : `${noPrimary ? "" : "Ctrl+"}${alt ? "Alt+" : ""}${shift ? "Shift+" : ""}${label}`;
+        ? `${noPrimary ? '' : '⌘'}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${label}`
+        : `${noPrimary ? '' : 'Ctrl+'}${alt ? 'Alt+' : ''}${shift ? 'Shift+' : ''}${label}`;
+}
+
+export interface ShortcutCandidate<T> {
+    value: T;
+    shortcut: string;
+    priority?: number;
+}
+
+/** One resolver for chords, text bindings and registered actions. State belongs to its owner. */
+export class ShortcutResolver {
+    private prefix = '';
+    private expires = 0;
+    private overrides = new Map<string, string>();
+    set(id: string, shortcut: string) {
+        this.overrides.set(id, shortcut);
+        this.resetChord();
+    }
+    get(id: string, fallback: string) {
+        return this.overrides.get(id) ?? fallback;
+    }
+    reset(id?: string) {
+        if (id) this.overrides.delete(id);
+        else this.overrides.clear();
+        this.resetChord();
+    }
+    private resetChord() {
+        this.prefix = '';
+        this.expires = 0;
+    }
+    resolve<T>(
+        event: KeyboardEvent,
+        candidates: readonly ShortcutCandidate<T>[],
+        mac = false,
+        physical = false
+    ): T | undefined {
+        if (
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.keyCode === 229 ||
+            event.repeat ||
+            ['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)
+        )
+            return;
+        if (mac ? event.ctrlKey : event.metaKey) return;
+        const key =
+            physical && event.code?.startsWith('Key') ? event.code.slice(3) : event.key.toUpperCase();
+        const stroke = [
+            mac ? event.metaKey && 'CTRL' : event.ctrlKey && 'CTRL',
+            event.altKey && 'ALT',
+            event.shiftKey && 'SHIFT',
+            key,
+        ]
+            .filter(Boolean)
+            .join('+');
+        const previous = Date.now() < this.expires ? this.prefix : '';
+        this.resetChord();
+        for (const candidate of previous ? [previous + ' ' + stroke, stroke] : [stroke]) {
+            let best: T | undefined;
+            let score = -Infinity;
+            let chord = false;
+            for (const item of candidates) {
+                const binding = item.shortcut.trim().toUpperCase().replace(/\s+/g, ' ');
+                if (binding.startsWith(candidate + ' ')) chord = true;
+                if (binding !== candidate) continue;
+                const rank = item.priority ?? 0;
+                if (rank > score) {
+                    best = item.value;
+                    score = rank;
+                } else if (rank === score) best = undefined;
+            }
+            if (best !== undefined) return best;
+            if (chord) {
+                this.prefix = candidate;
+                this.expires = Date.now() + 1500;
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
+        }
+    }
 }
 
 export function resolveShortcut(
@@ -17,57 +97,56 @@ export function resolveShortcut(
     mac: boolean,
     editable: boolean
 ) {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
-    if (mac ? event.ctrlKey : event.metaKey) return;
-    const primary = !!(mac ? event.metaKey : event.ctrlKey);
-    const eventKey = event.key.toLowerCase();
-    if (!primary && !/^f(?:[1-9]|1\d|2[0-4])$/.test(eventKey)) return;
-
-    let best: string | undefined;
-    let score = -1;
-    for (const { id, binding } of actions.list()) {
-        if (
-            !binding ||
-            primary === !!binding.noPrimary ||
-            event.shiftKey !== !!binding.shift ||
-            !!event.altKey !== !!binding.alt ||
-            (editable && !binding.editable)
-        )
-            continue;
-        if (context.layer !== "workbench" && binding.context !== context.layer) continue;
-        if (binding.context && !context.flags.includes(binding.context)) continue;
-        const key = eventKey === binding.key.toLowerCase();
-        if (!key && (!binding.code || event.code !== binding.code)) continue;
-        if (actions.status({ id }, "", context) !== "enabled") continue;
-        // Context-specific bindings take precedence. A logical key beats its physical fallback.
-        const rank = (binding.context && binding.context !== "workbench" ? 2 : 0) + Number(key);
-        if (rank > score) {
-            best = id;
-            score = rank;
-        } else if (rank === score) {
-            best = undefined;
-        }
-    }
-    return best;
+    const candidates = actions.list().flatMap(({ id, binding }) => {
+        if (!binding || (editable && !binding.editable)) return [];
+        if (context.layer !== 'workbench' && binding.context !== context.layer) return [];
+        if (binding.context && !context.flags.includes(binding.context)) return [];
+        if (actions.status({ id }, '', context) !== 'enabled') return [];
+        const base = formatShortcut(binding, false);
+        const shortcut = actions.shortcuts.get(id, binding.chord ? base + ' ' + binding.chord : base);
+        const keyMatch = event.key.toLowerCase() === binding.key.toLowerCase();
+        // Physical codes cover non-Latin layouts; use the same normalized stroke resolver.
+        const normalized = event.key;
+        const text =
+            binding.code && event.code === binding.code && !keyMatch
+                ? shortcut.toUpperCase().replace(binding.key.toUpperCase(), normalized.toUpperCase())
+                : shortcut;
+        return [
+            {
+                value: id,
+                shortcut: text,
+                priority:
+                    (binding.priority ?? 0) +
+                    (binding.context && binding.context !== 'workbench' ? 2 : 0) +
+                    Number(keyMatch),
+            },
+        ];
+    });
+    return actions.shortcuts.resolve(event, candidates, mac);
 }
 
 export function bindShortcuts(
     actions: ActionRegistry,
-    target: Pick<Window, "addEventListener" | "removeEventListener"> = window,
+    target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
     mac = isMac(),
-    isEditable = editableControl
+    isEditable = editableControl,
+    ownsEvent: (event: KeyboardEvent) => boolean = () => true
 ) {
     const onKeydown = (event: KeyboardEvent) => {
+        if (!ownsEvent(event)) return;
         const context = actions.context();
         const editable = isEditable(event.composedPath()[0] ?? event.target);
-        const flags = editable === context.flags.includes("editable")
-            ? context.flags
-            : editable ? [...context.flags, "editable" as const] : context.flags.filter((flag) => flag !== "editable");
+        const flags =
+            editable === context.flags.includes('editable')
+                ? context.flags
+                : editable
+                  ? [...context.flags, 'editable' as const]
+                  : context.flags.filter((flag) => flag !== 'editable');
         const id = resolveShortcut(actions, event, { ...context, flags }, mac, editable);
         if (!id) return;
         event.preventDefault();
         void actions.invoke({ id });
     };
-    target.addEventListener("keydown", onKeydown);
-    return () => target.removeEventListener("keydown", onKeydown);
+    target.addEventListener('keydown', onKeydown);
+    return () => target.removeEventListener('keydown', onKeydown);
 }

@@ -1,3 +1,4 @@
+/// <reference path="../typings/monaco-internal.d.ts" />
 import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css';
 import 'monaco-editor/esm/vs/base/common/codicons.js';
 import { getCodiconFontCharacters } from 'monaco-editor/esm/vs/base/common/codiconsUtil.js';

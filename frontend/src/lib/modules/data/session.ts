@@ -1,5 +1,5 @@
 import type { DataExplorerSession } from "@milo-platform/view/data";
-import type { EditorSession } from "@milo-platform/workbench/editors/lifecycle";
+import type { EditorSession } from "@pavlith/ide/runtime/editors/lifecycle";
 export interface DataSession extends EditorSession {
     state: DataExplorerSession;
     changed: (dirty: boolean) => void;

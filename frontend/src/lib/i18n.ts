@@ -13,8 +13,8 @@ import russian from "../locale/ru.json" with { type: "json" };
 export type { Locale, LocalePreference };
 
 // Plugin strings carry their own fallback and bypass the Core dictionary.
-import type { Translate } from "@milo-platform/workbench/model/text";
-export type { LocalizedText, DisplayText, Translate } from "@milo-platform/workbench/model/text";
+import type { Translate } from "@pavlith/ide/runtime/model/text";
+export type { LocalizedText, DisplayText, Translate } from "@pavlith/ide/runtime/model/text";
 
 export function createLocaleState(
     device: Pick<Window, "navigator" | "addEventListener" | "removeEventListener">,

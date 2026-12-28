@@ -21,6 +21,12 @@ export interface Settings {
     density: Density;
     locale: string;
     fontSize: number;
+    fontFamily: string;
+    uiFontSize: number;
+    iconSize: number;
+    radius: number;
+    spacing: number;
+    reducedMotion: boolean;
     minimap: boolean;
     wrap: boolean;
     activity: boolean;
@@ -41,6 +47,12 @@ export class Preferences {
             density: this.density,
             locale,
             fontSize,
+            fontFamily: this.fontFamily,
+            uiFontSize: this.uiFontSize,
+            iconSize: this.iconSize,
+            radius: this.radius,
+            spacing: this.spacing,
+            reducedMotion: this.reducedMotion,
             minimap,
             wrap,
             activity,
@@ -71,6 +83,23 @@ export class Preferences {
         }
         if (typeof next.fontSize === 'number' && Number.isFinite(next.fontSize))
             this.fontSize = Math.max(10, Math.min(32, Math.round(next.fontSize)));
+        if (
+            typeof next.fontFamily === 'string' &&
+            next.fontFamily.length <= 200 &&
+            /^[\w ,"'-]+$/.test(next.fontFamily)
+        )
+            this.fontFamily = next.fontFamily;
+        for (const [key, min, max] of [
+            ['uiFontSize', 10, 24],
+            ['iconSize', 12, 28],
+            ['radius', 0, 16],
+            ['spacing', 0, 12],
+        ] as const) {
+            const value = next[key];
+            if (typeof value === 'number' && Number.isFinite(value))
+                this[key] = Math.max(min, Math.min(max, value));
+        }
+        if (typeof next.reducedMotion === 'boolean') this.reducedMotion = next.reducedMotion;
         if (typeof next.iconTheme === 'string' && next.iconTheme) this.iconTheme = next.iconTheme;
         if (typeof next.editorTheme === 'string') this.editorTheme = next.editorTheme;
         const density = normalizeDensity(next.density);
@@ -94,6 +123,12 @@ export class Preferences {
         this.onLocale?.(previous, id);
     }
     fontSize = $state(14);
+    fontFamily = $state('system-ui, sans-serif');
+    uiFontSize = $state(13);
+    iconSize = $state(16);
+    radius = $state(4);
+    spacing = $state(4);
+    reducedMotion = $state(false);
     minimap = $state(false);
     wrap = $state(false);
     activity = $state(true);

@@ -10,6 +10,7 @@
 @source "../../pkgs/ui/src/composites/modal-*.svelte";
 @source "../../pkgs/ui/src/composites/modal-size.ts";
 @source "../../pkgs/ide/src/desktop";
+@source "../../pkgs/ide/src/lib/settings";
 @source "../../pkgs/workbench/src/mobile";
 @source "../../pkgs/ide/src/shared";
 @source "../../plugins/mail/accounts.svelte";

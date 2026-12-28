@@ -1,10 +1,10 @@
 import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
-import type { RegisterContribution } from "@milo-platform/workbench/contributions";
-import type { EditorManager } from "@milo-platform/workbench/editors/manager";
-import { activeTab, type EditorGroup, type EditorWorkspace } from "@milo-platform/workbench/editors/model";
-import { actionIDs, welcomeEditor } from "@milo-platform/workbench/actions/ids";
-import type { Action, ActionIcon, Arguments } from "@milo-platform/workbench/actions/registry";
-import { createEditorNavigation } from "@milo-platform/workbench/shared/navigation";
+import type { RegisterContribution } from "@pavlith/ide/runtime/contributions";
+import type { EditorManager } from "@pavlith/ide/runtime/editors/manager";
+import { activeTab, type EditorGroup, type EditorWorkspace } from "@pavlith/ide/runtime/editors/model";
+import { actionIDs, welcomeEditor } from "@pavlith/ide/runtime/actions/ids";
+import type { Action, ActionIcon, Arguments } from "@pavlith/ide/runtime/actions/registry";
+import { createEditorNavigation } from "@pavlith/ide/runtime/shared/navigation";
 
 export function registerEditorActions(
     add: RegisterContribution,

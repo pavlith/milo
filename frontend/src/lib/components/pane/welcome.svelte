@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
+    import type { EditorRendererProps } from "@pavlith/ide/runtime/editors/registry";
     import { t } from "$lib/i18n";
 
     let { tab }: EditorRendererProps = $props();

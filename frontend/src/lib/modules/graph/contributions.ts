@@ -7,7 +7,7 @@ import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { createGraphSession } from "./graph-session";
 import type { PreferenceStorage } from "$lib/platform/types";
 import { configureGraphPreferences } from "./preferences";
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 
 export const graphActivityID = "milo.graph.activity";
 export const graphViewID = "milo.graph.view";

@@ -102,7 +102,9 @@ test("desktop shell shares non-wrapping chrome without replacing pane or menu co
     assert.match(sidebar, /selected=\{isActive\}/);
     assert.match(sidebar, /data-workbench-focus/);
     assert.equal((layout.match(/<SidebarPart/g) ?? []).length, 2);
-    assert.match(layout, /<ResizablePaneGroup/);
+    assert.match(layout, /new LayoutRuntime/);
+    assert.match(layout, /<Renderer/);
+    assert.doesNotMatch(layout, /<ResizablePaneGroup/);
     const panel = read(root + "panel.svelte");
     assert.match(panel, /use:attachToolbar=\{entry\}/);
     assert.match(panel, /<ShellAction/);

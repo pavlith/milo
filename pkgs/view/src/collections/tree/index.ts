@@ -13,3 +13,4 @@ export { default as TreeDropIndicator } from "./tree-drop-indicator.svelte";
 export { default as TreeToggle } from "./tree-toggle.svelte";
 export { default as TreeView } from "./tree-view.svelte";
 export { default as InteractiveTree, type TreeNode, type TreeKey } from "./interactive-tree.svelte";
+export { selectTreeRange, treeAncestors } from './navigation.ts';

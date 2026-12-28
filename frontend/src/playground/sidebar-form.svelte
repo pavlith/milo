@@ -2,7 +2,7 @@
     import { FormField, ModalForm } from "@milo-platform/ui/form-field";
     import { Input } from "@milo-platform/ui/input";
     import { Textarea } from "@milo-platform/ui/textarea";
-    import type { DialogProps } from "@milo-platform/workbench/contributions";
+    import type { DialogProps } from "@pavlith/ide/runtime/contributions";
 
     let { setStatus, requestClose, complete }: DialogProps = $props();
     let name = $state("");

@@ -9,11 +9,15 @@ describe('Workbench render projection', () => {
         const snapshot = createWorkbenchLayout();
         const original = JSON.stringify(snapshot);
         const root = projectWorkbenchLayout(snapshot, [7, 12], 'vertical', false) as LayoutSplit;
-        expect(root.children.map((node) => node.id)).toEqual(['primary-sidebar', 'main']);
+        expect(root.children.map((node) => node.id)).toEqual([
+            'primary-sidebar',
+            'main',
+            'secondary-sidebar',
+        ]);
         const editor = findLayoutNode(root, 'editor') as LayoutSplit;
         expect(editor.direction).toBe('vertical');
         expect(editor.children.map((node) => node.id)).toEqual([editorRegionId(7), editorRegionId(12)]);
-        expect(findLayoutNode(root, 'bottom-panel')).toBeUndefined();
+        expect(findLayoutNode(root, 'bottom-panel')?.size).toEqual({ unit: 'percent', value: 0 });
         expect(JSON.stringify(snapshot)).toBe(original);
     });
 
@@ -31,13 +35,19 @@ describe('Workbench render projection', () => {
         expect(JSON.stringify(snapshot)).toBe(before);
     });
 
-    it('retains the existing constraints and excludes collapsed regions', () => {
+    it('retains pane constraints and mounted collapsed regions', () => {
         const snapshot = createWorkbenchLayout();
         const sidebar = findLayoutNode(snapshot.root, 'primary-sidebar')!;
-        expect(paneOptions(sidebar, false)).toEqual({ defaultSize: 22, minSize: 12, maxSize: 45 });
+        expect(paneOptions(sidebar, false)).toEqual({
+            defaultSize: 20,
+            minSize: 12,
+            maxSize: 36,
+            collapsible: true,
+            collapsedSize: 0,
+        });
         sidebar.size = { unit: 'collapsed', restore: { unit: 'percent', value: 22 } };
         const root = projectWorkbenchLayout(snapshot, [1], 'horizontal', false)!;
-        expect(findLayoutNode(root, 'primary-sidebar')).toBeUndefined();
+        expect(findLayoutNode(root, 'primary-sidebar')?.size).toEqual({ unit: 'percent', value: 0 });
         expect(findLayoutNode(root, editorRegionId(1))).toBeDefined();
     });
 });

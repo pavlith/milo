@@ -26,7 +26,7 @@
     <button onclick={() => runtime.show('bottom-panel')}>Show panel</button>
     <button onclick={() => (maximized = !maximized)}>Maximize panel</button>
     <output aria-label="Registered splits">{registered}</output>
-    <button onclick={() => groups.get('workbench')?.setLayout([35, 65])}>Resize sidebar</button>
+    <button onclick={() => groups.get('workbench')?.setLayout([35, 65, 0])}>Resize sidebar</button>
     <button onclick={() => runtime.resize('primary-sidebar', { unit: 'percent', value: 12 })}>
         Narrow sidebar
     </button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import AppearanceSettings from './AppearanceSettings.svelte';
     import { Button } from '@milo-platform/ui/button';
     import { Input } from '@milo-platform/ui/input';
     import {
@@ -14,8 +15,6 @@
     let { bench }: { bench: WorkbenchState } = $props();
     const prefs = $derived(bench.prefs);
     const id = $props.id();
-    let picker: HTMLInputElement;
-    let reading = $state(false);
     let layoutSaving = $state(false);
     async function saveLayout() {
         layoutSaving = true;
@@ -25,83 +24,13 @@
             layoutSaving = false;
         }
     }
-    let failure = $state('');
-    const busy = $derived(reading || bench.userThemes.busy);
-    async function importTheme(event: Event) {
-        const input = event.currentTarget as HTMLInputElement;
-        const file = input.files?.[0];
-        input.value = '';
-        if (!file || busy) return;
-        reading = true;
-        failure = '';
-        try {
-            if (file.size > 2 * 1024 * 1024) throw new UserThemeError('invalid');
-            const source = await bench.userThemes.import(
-                await file.text(),
-                file.name.replace(/\.json$/i, '')
-            );
-            if (!bench.lifetime.disposed) prefs.theme = source.id;
-        } catch (error) {
-            if (!bench.lifetime.disposed)
-                failure = error instanceof UserThemeError ? error.code : 'invalid';
-        } finally {
-            reading = false;
-        }
-    }
-    async function removeTheme(id: string, label: string) {
-        if (
-            busy ||
-            !(await bench.dialogs.confirm(prefs.t('theme.removeConfirm').replace('${name}', label)))
-        )
-            return;
-        failure = '';
-        try {
-            await bench.userThemes.remove(id);
-        } catch (error) {
-            if (!bench.lifetime.disposed)
-                failure = error instanceof UserThemeError ? error.code : 'storage';
-        }
-    }
-    function themeLabel(theme: ColorTheme) {
-        const keys: Record<string, string> = {
-            system: 'theme.system',
-            vs: 'theme.light',
-            'vs-dark': 'theme.dark',
-            'hc-black': 'theme.contrast',
-        };
-        return keys[theme.id] ? prefs.t(keys[theme.id]) : theme.label;
-    }
 </script>
 
+<AppearanceSettings
+    appearance={bench.appearance}
+    confirm={(message) => bench.dialogs.confirm(message)}
+/>
 <SettingsGroup title={prefs.t('menu.appearance')}>
-    <SettingsChoice
-        label={prefs.t('settings.shellTheme')}
-        disabled={busy}
-        value={prefs.theme}
-        options={bench.themes
-            .getThemes()
-            .map((theme) => ({ value: theme.id, label: themeLabel(theme) }))}
-        change={(value) => (prefs.theme = value)}
-    />
-    <SettingsChoice
-        label={prefs.t('settings.editorTheme')}
-        disabled={busy}
-        value={prefs.editorTheme}
-        options={[
-            { value: '', label: prefs.t('theme.followShell') },
-            ...bench.themes.getThemes().map((theme) => ({ value: theme.id, label: themeLabel(theme) })),
-        ]}
-        change={(value) => (prefs.editorTheme = value)}
-    />
-    <SettingsChoice
-        label={prefs.t('settings.density')}
-        value={prefs.density}
-        options={(['compact', 'comfortable', 'touch'] as const).map((value) => ({
-            value,
-            label: prefs.t('density.' + value),
-        }))}
-        change={(value) => (prefs.density = value)}
-    />
     <SettingsChoice
         label={prefs.t('menu.iconTheme')}
         value={prefs.iconTheme}
@@ -158,39 +87,6 @@
             {prefs.t('settings.editJson')}
         </Button>
     </SettingsRow>
-</SettingsGroup>
-
-<input hidden type="file" accept=".json,application/json" bind:this={picker} onchange={importTheme} />
-<SettingsGroup title={prefs.t('theme.userThemes')}>
-    {#snippet actions()}
-        <Button size="sm" variant="outline" disabled={busy} onclick={() => picker.click()}>
-            {prefs.t('theme.import')}
-        </Button>
-    {/snippet}
-    {#if !bench.userThemes.persistent}<p class="text-muted-foreground">
-            {prefs.t('theme.sessionOnly')}
-        </p>{/if}
-    {#if failure}<p role="alert">{prefs.t('theme.error.' + failure)}</p>{/if}
-    <ListView items={bench.userThemes.items} keyOf={(theme) => theme.id}>
-        {#snippet row(theme)}
-            <ListItem>
-                <SettingsRow>
-                    {theme.label}
-                    {#snippet actions()}
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            aria-label={prefs.t('theme.remove') + ' ' + theme.label}
-                            onclick={() => removeTheme(theme.id, theme.label)}
-                        >
-                            {prefs.t('theme.remove')}
-                        </Button>
-                    {/snippet}
-                </SettingsRow>
-            </ListItem>
-        {/snippet}
-    </ListView>
 </SettingsGroup>
 
 <SettingsGroup title={prefs.t('layout.title')}>

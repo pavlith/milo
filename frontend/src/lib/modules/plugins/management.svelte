@@ -18,7 +18,7 @@
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { t } from "$lib/i18n";
     import { pluginName, pluginText } from "$lib/modules/plugins/localization";
-    import type { SettingsPage } from "@milo-platform/workbench/contributions";
+    import type { SettingsPage } from "@pavlith/ide/runtime/contributions";
     import { Ellipsis, FolderOpen, Settings } from "@lucide/svelte";
     import { nativePlugins } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";

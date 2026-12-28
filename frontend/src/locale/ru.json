@@ -662,5 +662,11 @@
     "data.save": "Сохранить",
     "data.actions": "Действия с коллекцией",
     "data.openCollection": "Открыть коллекцию",
-    "data.providers": "Провайдеры"
+    "data.providers": "Провайдеры",
+    "layout.preset.ide": "IDE",
+    "layout.preset.document": "Рабочее пространство документов",
+    "layout.preset.data": "Рабочее пространство данных",
+    "layout.preset.minimal": "Минимальное",
+    "layout.preset.custom": "Пользовательское",
+    "workbench.layout.zen": "Режим дзен"
 }

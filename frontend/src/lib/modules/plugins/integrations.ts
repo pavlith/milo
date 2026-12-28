@@ -1,4 +1,4 @@
-import type { Reference } from "@milo-platform/workbench/actions/registry";
+import type { Reference } from "@pavlith/ide/runtime/actions/registry";
 import type { nativePlugins } from "$lib/platform/plugins";
 import { withSignal } from "../backend-catalog.ts";
 

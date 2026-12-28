@@ -12,7 +12,31 @@ import {
 } from './operations';
 
 /** Instance-owned reactive shell state; raw snapshots are replaced atomically. */
+export type LayoutMode = 'normal' | 'focus' | 'zen';
+export type LayoutPreset = 'ide' | 'document' | 'data' | 'minimal' | 'custom';
 export class LayoutRuntime {
+    mode = $state<LayoutMode>('normal');
+    preset = $state<LayoutPreset>('ide');
+    panelMaximized = $state(false);
+    toggleFocusMode() {
+        this.mode = this.mode === 'focus' ? 'normal' : 'focus';
+    }
+    toggleZenMode() {
+        this.mode = this.mode === 'zen' ? 'normal' : 'zen';
+    }
+    applyPreset(preset: LayoutPreset) {
+        if (preset === 'custom') {
+            this.preset = preset;
+            return;
+        }
+        this.reset();
+        this.preset = preset;
+        this.setHidden('primary-sidebar', preset === 'minimal');
+        this.setHidden('secondary-sidebar', preset !== 'data');
+        this.setHidden('bottom-panel', preset !== 'data');
+        if (preset === 'document') this.resize('primary-sidebar', { unit: 'percent', value: 16 });
+        if (preset === 'data') this.resize('bottom-panel', { unit: 'percent', value: 30 });
+    }
     private current = $state.raw<LayoutSnapshot>(createWorkbenchLayout());
 
     private readonly initial: LayoutSnapshot;
@@ -24,6 +48,17 @@ export class LayoutRuntime {
         this.initial = parseLayoutSnapshot(valid)!;
     }
 
+    /** Transient modes never overwrite durable sizes or destroy region identities. */
+    renderSnapshot(): LayoutSnapshot {
+        const snapshot = this.snapshot();
+        if (this.mode !== 'normal') {
+            for (const id of ['primary-sidebar', 'secondary-sidebar', 'bottom-panel']) {
+                const node = findLayoutNode(snapshot.root, id);
+                if (node) node.hidden = true;
+            }
+        }
+        return snapshot;
+    }
     snapshot(): LayoutSnapshot {
         return parseLayoutSnapshot(this.current)!;
     }
@@ -90,7 +125,33 @@ export class LayoutRuntime {
     }
 
     captureSizes(id: string, ids: readonly string[], sizes: readonly number[], extent: number): boolean {
-        return this.apply(capturePaneSizes(this.current, id, ids, sizes, extent));
+        if (ids.length !== sizes.length) return false;
+        let next = this.current;
+        for (let index = 0; index < ids.length; index++) {
+            if (
+                sizes[index] === 0 &&
+                ['primary-sidebar', 'secondary-sidebar', 'bottom-panel'].includes(ids[index])
+            )
+                next = changeCollapsed(next, ids[index], true) ?? next;
+        }
+        const visible = ids
+            .map((key, index) => ({ key, size: sizes[index] }))
+            .filter((item) => item.size !== 0);
+        return this.apply(
+            capturePaneSizes(
+                next,
+                id,
+                visible.map((item) => item.key),
+                visible.map((item) => item.size),
+                extent
+            )
+        );
+    }
+    resetSplit(id: string) {
+        const baseline = findLayoutNode(this.initial.root, id);
+        if (baseline?.kind !== 'split') return;
+        for (const child of baseline.children)
+            this.resize(child.id, child.size.unit === 'collapsed' ? child.size.restore : child.size);
     }
 
     focus(id: string): boolean {
@@ -107,6 +168,9 @@ export class LayoutRuntime {
     }
 
     reset(): void {
+        this.mode = 'normal';
+        this.preset = 'ide';
+        this.panelMaximized = false;
         this.current = parseLayoutSnapshot(this.initial)!;
     }
 }

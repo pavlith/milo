@@ -41,3 +41,34 @@ their dependency patch mechanism. No postinstall script modifies dependencies.
 The isolated package acceptance test applies this shipped patch, checks the
 published declarations, builds and opens the complete shell outside the workspace.
 See LICENSE and NOTICE for distribution and asset attribution.
+
+
+For contribution-based applications, import canonical components from
+`@pavlith/ide/shell` and create an independent graph with
+`createWorkbenchRuntime` from `@pavlith/ide/runtime`. Provide actions and
+WorkbenchPresentation (translation, preferences and an instance root). Compose
+WorkbenchShell with Header, activity/status snippets and ContributionLayout;
+file-oriented Workbench is an adapter to those same components. Native controls,
+services, editor registrations and permissions remain host responsibilities.
+`@pavlith/ide/layout/runtime` exports LayoutRuntime, LayoutMode and LayoutPreset.
+
+`@pavlith/ide/appearance` exports AppearanceRuntime, AppearanceLifecycle and
+AppearanceSettings. Hosts supply persistence and confirmation adapters; imported
+themes retain strict data-only validation. Each instance owns preferences, theme
+registrations, subscriptions and portals. Dispose the runtime and appearance owner
+on unmount. Monaco's actual editor theme remains page-global: the most recently
+focused participating Workbench controls it, as documented in the theme policy.
+
+Distribute the companion set together: `@milo-platform/theme`, `ui`, `data-contract`,
+`view` and `@pavlith/ide`. `pnpm pack` resolves their workspace/catalog dependencies
+to package versions. The existing external acceptance builds and installs these
+tarballs with local overrides, without workspace aliases or native bindings:
+
+```sh
+IDE_ARTIFACTS="$PWD/bin/ide-packages" task ide:test:package
+```
+
+The directory contains the same five tarballs used by acceptance. Publish the
+companion versions together or install the tarballs with package-manager overrides.
+No npm publication or public release is performed by this task. Keep the supplied
+PaneForge patch until an equivalent upstream fix passes the existing regressions.

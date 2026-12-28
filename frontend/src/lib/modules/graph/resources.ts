@@ -10,7 +10,7 @@ import {
     validResourceNeighborQuery,
     type ResourceNeighborQuery,
 } from "@milo-platform/plugin-ui/resource";
-import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import type { ActionRegistry } from "@pavlith/ide/runtime/actions/registry";
 import { KnowledgeSearchTitles } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 import { dataClient } from "../data/client";
 import { openDataCollectionID } from "../data/navigation";

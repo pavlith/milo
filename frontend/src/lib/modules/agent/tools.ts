@@ -1,7 +1,7 @@
 import {
     titleOf, validArguments, validID, type Action, type ActionRegistry, type Reference, type Translate,
-} from "@milo-platform/workbench/actions/registry";
-import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
+} from "@pavlith/ide/runtime/actions/registry";
+import type { SearchRegistry, Result } from "@pavlith/ide/runtime/search/registry";
 import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextSelection } from "./protocol.ts";
 
 import { resourceAddress } from "../graph/discovery.ts";

@@ -9,11 +9,15 @@ describe('logical layout operations', () => {
         expect(runtime.collapse('primary-sidebar')).toBe(true);
         expect(runtime.isHidden('primary-sidebar')).toBe(false);
         expect(findLayoutNode(runtime.snapshot().root, 'primary-sidebar')?.size).toEqual({
-            unit: 'collapsed', restore: { unit: 'percent', value: 22 },
+            unit: 'collapsed',
+            restore: { unit: 'percent', value: 20 },
         });
         expect(runtime.resize('primary-sidebar', { unit: 'px', value: 240 })).toBe(true);
         expect(runtime.expand('primary-sidebar')).toBe(true);
-        expect(findLayoutNode(runtime.snapshot().root, 'primary-sidebar')?.size).toEqual({ unit: 'px', value: 240 });
+        expect(findLayoutNode(runtime.snapshot().root, 'primary-sidebar')?.size).toEqual({
+            unit: 'px',
+            value: 240,
+        });
     });
 
     it('rejects invalid sizes and collapsing the last available region atomically', () => {

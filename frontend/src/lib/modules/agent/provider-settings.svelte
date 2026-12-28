@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
+    import type { SettingsPageProps } from "@pavlith/ide/runtime/contributions";
     import { Button } from "@milo-platform/ui/button";
     import { Select } from "@milo-platform/ui/select";
     import { t } from "$lib/i18n";

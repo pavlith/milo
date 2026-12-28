@@ -1,10 +1,11 @@
-import type { DisplayText, Translate } from "../model/text.ts";
-import type { LucideProps } from "@lucide/svelte";
-import type { Component } from "svelte";
-import { writable } from "svelte/store";
+import { ShortcutResolver } from './shortcuts.ts';
+import type { DisplayText, Translate } from '../model/text.ts';
+import type { LucideProps } from '@lucide/svelte';
+import type { Component } from 'svelte';
+import { writable } from 'svelte/store';
 
-export type ActionLayer = "workbench" | "command" | "search" | "modal";
-export type ContextFlag = ActionLayer | "editor" | "group" | "multiple-groups" | "editable";
+export type ActionLayer = 'workbench' | 'command' | 'search' | 'modal';
+export type ContextFlag = ActionLayer | 'editor' | 'group' | 'multiple-groups' | 'editable';
 export interface ActionContext {
     layer: ActionLayer;
     flags: readonly ContextFlag[];
@@ -18,6 +19,8 @@ export interface Binding {
     noPrimary?: boolean;
     context?: ContextFlag;
     editable?: boolean;
+    chord?: string;
+    priority?: number;
 }
 
 export type Arguments = Readonly<Record<string, string>>;
@@ -49,8 +52,8 @@ export interface Action {
     run: (args: Arguments, signal: AbortSignal, context: ActionContext, owner: string) => unknown;
 }
 
-type Failure = "missing" | "unavailable" | "arguments" | "failed";
-export type ActionStatus = "enabled" | Exclude<Failure, "failed">;
+type Failure = 'missing' | 'unavailable' | 'arguments' | 'failed';
+export type ActionStatus = 'enabled' | Exclude<Failure, 'failed'>;
 export class ActionRejection extends Error {
     readonly failure: Failure;
 
@@ -63,17 +66,20 @@ export class ActionRejection extends Error {
 const emptyArgs: Arguments = Object.freeze(Object.create(null));
 const encoder = new TextEncoder();
 
-export const titleOf = (title: ActionTitle, t: Translate) => (typeof title === "function" ? title(t) : t(title));
+export const titleOf = (title: ActionTitle, t: Translate) =>
+    typeof title === 'function' ? title(t) : t(title);
 export const validID = (id: string) => /^[\w-]+(?:\.[\w-]+)*$/.test(id) && id.length <= 128;
 export const validArguments = (args: Arguments) =>
     !!args &&
     (Object.getPrototypeOf(args) === Object.prototype || Object.getPrototypeOf(args) === null) &&
     Object.entries(args).length <= 16 &&
     Object.entries(args).every(
-        ([key, value]) => validID(key) && typeof value === "string" && encoder.encode(value).length <= 512
+        ([key, value]) =>
+            validID(key) && typeof value === 'string' && encoder.encode(value).length <= 512
     );
 
 export class ActionRegistry {
+    readonly shortcuts = new ShortcutResolver();
     #entries = new Map<string, { action: Readonly<Action>; lifetime: AbortController }>();
     #ordered: readonly Action[] = [];
     #catalog = writable<readonly Action[]>([]);
@@ -82,7 +88,10 @@ export class ActionRegistry {
     readonly context: () => ActionContext;
     #report: (failure: Failure, id: string, title?: ActionTitle) => void;
 
-    constructor(context: () => ActionContext, report: (failure: Failure, id: string, title?: ActionTitle) => void) {
+    constructor(
+        context: () => ActionContext,
+        report: (failure: Failure, id: string, title?: ActionTitle) => void
+    ) {
         this.context = context;
         this.#report = report;
     }
@@ -91,7 +100,7 @@ export class ActionRegistry {
         if (
             !validID(definition.owner) ||
             !validID(definition.id) ||
-            !definition.id.startsWith(definition.owner + ".")
+            !definition.id.startsWith(definition.owner + '.')
         ) {
             throw new Error(`Invalid action ID: ${definition.id}`);
         }
@@ -137,69 +146,92 @@ export class ActionRegistry {
         if (removed.length) this.#publish();
     }
 
-    status(ref: Reference, owner = "", context = this.context()): ActionStatus {
+    status(ref: Reference, owner = '', context = this.context()): ActionStatus {
         const action = this.lookup(ref.id);
-        if (!action) return "missing";
+        if (!action) return 'missing';
         const args = ref.args === undefined ? emptyArgs : ref.args;
         if (
             (owner &&
                 owner !== action.owner &&
                 !action.delegates?.includes(owner) &&
-                !action.delegates?.includes("*")) ||
+                !action.delegates?.includes('*')) ||
             action.requires?.some((flag) => !context.flags.includes(flag)) ||
             action.available?.(context) === false
         )
-            return "unavailable";
-        if (!validArguments(args) || (action.validate ? !action.validate(args) : Object.keys(args).length !== 0)) {
-            return "arguments";
+            return 'unavailable';
+        if (
+            !validArguments(args) ||
+            (action.validate ? !action.validate(args) : Object.keys(args).length !== 0)
+        ) {
+            return 'arguments';
         }
-        return action.enabled?.(context, args) === false ? "unavailable" : "enabled";
+        return action.enabled?.(context, args) === false ? 'unavailable' : 'enabled';
     }
 
     async invoke(
         ref: Reference,
-        owner = "",
-        { signal, beforeRun, dialogHandoff }: { signal?: AbortSignal; beforeRun?: () => Promise<void>; dialogHandoff?: boolean } = {}
+        owner = '',
+        {
+            signal,
+            beforeRun,
+            dialogHandoff,
+        }: { signal?: AbortSignal; beforeRun?: () => Promise<void>; dialogHandoff?: boolean } = {}
     ): Promise<boolean> {
         const { id } = ref;
         const entry = this.#entries.get(id);
         try {
             let context = this.context();
             if (dialogHandoff) {
-                if (!entry?.action.dialogHandoff || context.layer !== "modal" || beforeRun) return false;
-                context = { layer: "workbench", flags: ["workbench", ...context.flags.filter((flag) => flag !== "modal" && flag !== "workbench")] };
+                if (!entry?.action.dialogHandoff || context.layer !== 'modal' || beforeRun) return false;
+                context = {
+                    layer: 'workbench',
+                    flags: [
+                        'workbench',
+                        ...context.flags.filter((flag) => flag !== 'modal' && flag !== 'workbench'),
+                    ],
+                };
             }
             const status = this.status(ref, owner, context);
             if (signal?.aborted) return false;
-            if (status !== "enabled" || !entry) {
-                this.#report(status === "enabled" ? "missing" : status, id, entry?.action.title);
+            if (status !== 'enabled' || !entry) {
+                this.#report(status === 'enabled' ? 'missing' : status, id, entry?.action.title);
                 return false;
             }
-            const lifetime = signal ? AbortSignal.any([signal, entry.lifetime.signal]) : entry.lifetime.signal;
+            const lifetime = signal
+                ? AbortSignal.any([signal, entry.lifetime.signal])
+                : entry.lifetime.signal;
             if (lifetime.aborted) return false;
             const args = ref.args === undefined ? emptyArgs : Object.freeze({ ...ref.args });
             if (beforeRun) {
-                const fromCenter = context.layer === "search" || context.layer === "command";
+                const fromCenter = context.layer === 'search' || context.layer === 'command';
                 await beforeRun();
                 if (lifetime.aborted) return false;
                 context = this.context();
-                if (fromCenter && context.layer !== "workbench") throw new ActionRejection("unavailable");
+                if (fromCenter && context.layer !== 'workbench')
+                    throw new ActionRejection('unavailable');
                 const current = this.status({ id, args }, owner, context);
-                if (current !== "enabled") throw new ActionRejection(current);
+                if (current !== 'enabled') throw new ActionRejection(current);
             }
             await entry.action.run(args, lifetime, context, owner);
             return !lifetime.aborted;
         } catch (error) {
             if (!signal?.aborted && !entry?.lifetime.signal.aborted) {
-                this.#report(error instanceof ActionRejection ? error.failure : "failed", id, entry?.action.title);
+                this.#report(
+                    error instanceof ActionRejection ? error.failure : 'failed',
+                    id,
+                    entry?.action.title
+                );
             }
             return false;
         }
     }
 
     #publish() {
-        this.#ordered = Object.freeze([...this.#entries.values()].map(({ action }) => action)
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+        this.#ordered = Object.freeze(
+            [...this.#entries.values()]
+                .map(({ action }) => action)
+                .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        );
         this.#catalog.set(this.#ordered);
     }
 }

@@ -1,7 +1,7 @@
 import { Bot, History, Settings } from "@lucide/svelte";
 import { historyVisible } from "./chat-history";
 import { createContext } from "svelte";
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 
 export const agentViewID = "milo.agent.view";
 export const agentActivityID = "milo.agent.activity";

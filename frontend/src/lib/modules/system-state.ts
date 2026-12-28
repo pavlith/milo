@@ -1,9 +1,9 @@
 import type { SystemServices } from "$lib/platform/system";
 import type { MobileLifecycle } from "$lib/platform/types";
-import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
+import type { WorkbenchRuntime } from "@pavlith/ide/runtime/shared/runtime";
 import { createContext } from "svelte";
 import { derived } from "svelte/store";
-import type { DisplayText } from "@milo-platform/workbench/model/text";
+import type { DisplayText } from "@pavlith/ide/runtime/model/text";
 import { createLogProjection } from "./logger/state";
 import { notificationStore } from "./notify/state";
 import { createSettingsState } from "./settings/state";

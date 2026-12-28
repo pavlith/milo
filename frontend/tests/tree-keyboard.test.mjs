@@ -16,7 +16,7 @@ test("tree arrows disclose branches, return to parents and consume collapse keys
  child.parentElement={querySelector:()=>null};other.parentElement={querySelector:()=>null};
  const oldButton=globalThis.HTMLButtonElement,oldDocument=globalThis.document;
  globalThis.HTMLButtonElement=Button;globalThis.document={getElementById:id=>id==="branch"?branch:null};
- const root={addEventListener:(_name,fn)=>handler=fn,removeEventListener:()=>handler=undefined,querySelectorAll:()=>[parent,child,other]};
+ const root={addEventListener:(_name,fn)=>handler=fn,removeEventListener:()=>handler=undefined,querySelector:()=>branch,querySelectorAll:selector=>selector === "[data-tree-branch]" ? [branch] : [parent,child,other]};
  const action=treeKeyboard(root);
  const key=(target,key)=>{const event={target,key,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};handler(event);return event;};
  try{

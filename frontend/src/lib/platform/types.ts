@@ -1,8 +1,8 @@
 import type { Readable } from "svelte/store";
 import type { SystemServices } from "./system";
 
-import type { PreferenceStorage, WindowControls } from "@milo-platform/workbench/model/platform";
-export type { PreferenceStorage, WindowControls } from "@milo-platform/workbench/model/platform";
+import type { PreferenceStorage, WindowControls } from "@pavlith/ide/runtime/model/platform";
+export type { PreferenceStorage, WindowControls } from "@pavlith/ide/runtime/model/platform";
 
 export type ColorScheme = "light" | "dark";
 export type ThemeMode = ColorScheme | "system";

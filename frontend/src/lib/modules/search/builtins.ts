@@ -1,11 +1,11 @@
 import { get } from "svelte/store";
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
-import type { EditorChoice, EditorWorkspace } from "@milo-platform/workbench/editors/model";
-import { actionIDs } from "@milo-platform/workbench/actions/ids";
-import type { Action, Translate } from "@milo-platform/workbench/actions/registry";
-import { registerWorkbenchSearch } from "@milo-platform/workbench/shared/search";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
+import type { EditorChoice, EditorWorkspace } from "@pavlith/ide/runtime/editors/model";
+import { actionIDs } from "@pavlith/ide/runtime/actions/ids";
+import type { Action, Translate } from "@pavlith/ide/runtime/actions/registry";
+import { registerWorkbenchSearch } from "@pavlith/ide/runtime/shared/search";
 import type { SettingsState } from "../settings/state";
-import { rankMatches, searchTerms } from "@milo-platform/workbench/search/fuzzy";
+import { rankMatches, searchTerms } from "@pavlith/ide/runtime/search/fuzzy";
 
 export function registerBuiltinSearch(
     registry: ContributionRegistry,

@@ -5,7 +5,7 @@
     import { AudioDeviceSelect, AudioLevel } from "@milo-platform/ui/audio";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsChoice, SettingsGroup, SettingsRow, SettingsToggle } from "@milo-platform/ui/settings";
-    import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
+    import type { SettingsPageProps } from "@pavlith/ide/runtime/contributions";
     import { t } from "$lib/i18n";
     import { audioAPI } from "$lib/platform/desktop/audio";
     import type { Config, LocalEngines, ModelInfo, ProviderSpec } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";

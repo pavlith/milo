@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-    import type { Snippet } from "svelte";
+    import type { Snippet, ComponentProps } from "svelte";
     import * as Dialog from "../components/dialog/index.js";
     import Command from "../components/command/command.svelte";
     import CommandInput from "../components/command/command-input.svelte";
@@ -21,6 +21,12 @@
         empty,
         resetOnOpen = true,
         onclose,
+        selected = $bindable(''),
+        input = $bindable(null),
+        beforeList, results, footer,
+        onOpenAutoFocus, onCloseAutoFocus, onInputKeydown,
+        class: classes, placeholder, maxlength,
+
     }: {
         open?: boolean;
         query?: string;
@@ -35,8 +41,19 @@
         empty?: string;
         resetOnOpen?: boolean;
         onclose?: () => void;
+        selected?: string;
+        input?: HTMLInputElement | null;
+        beforeList?: Snippet;
+        results?: Snippet;
+        footer?: Snippet;
+        onOpenAutoFocus?: ComponentProps<typeof ModalDialog>['onOpenAutoFocus'];
+        onCloseAutoFocus?: ComponentProps<typeof ModalDialog>['onCloseAutoFocus'];
+        onInputKeydown?: (event: KeyboardEvent) => void;
+        class?: string;
+        placeholder?: string;
+        maxlength?: number;
     } = $props();
-    let input = $state<HTMLInputElement | null>(null);
+
 </script>
 
 <Dialog.Root
@@ -49,14 +66,19 @@
     <ModalDialog
         {title}
         {closeLabel}
+        class={classes}
+        {onCloseAutoFocus}
         onOpenAutoFocus={(event) => {
+            if (onOpenAutoFocus) { onOpenAutoFocus(event); return; }
             event.preventDefault();
             if (resetOnOpen) query = "";
             input?.focus();
         }}
     >
-        <Command shouldFilter={false} loop>
-            <CommandInput bind:ref={input} bind:value={query} aria-label={inputLabel} />
+        <Command shouldFilter={false} loop bind:value={selected}>
+            <CommandInput bind:ref={input} bind:value={query} aria-label={inputLabel} {placeholder} {maxlength} onkeydown={onInputKeydown} />
+            {@render beforeList?.()}
+            {#if results}{@render results()}{:else}
             <CommandList aria-label={listLabel}>
                 {#each items as item (keyOf(item))}
                     <CommandItem
@@ -71,6 +93,8 @@
                     {#if empty}<p role="status" class="p-2 text-sm">{empty}</p>{/if}
                 {/each}
             </CommandList>
+            {/if}
+            {@render footer?.()}
         </Command>
     </ModalDialog>
 </Dialog.Root>

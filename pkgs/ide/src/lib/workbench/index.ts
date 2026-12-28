@@ -22,3 +22,5 @@ export { WorkbenchState } from './state.svelte';
 export type { Activity } from './activity.svelte';
 export type { Notice } from './notifications.svelte';
 export type { Problem, View } from '../extensions/contributions.svelte';
+
+export { default as WorkbenchShell } from '../../desktop/components/workbench-shell.svelte';

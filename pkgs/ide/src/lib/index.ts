@@ -62,8 +62,25 @@ export {
     type IMonacoService,
 } from './monaco';
 
-export { UserThemes, UserThemeError, parseUserThemeFile, type ThemeStorage, type UserThemeSnapshot } from './settings/user-themes.svelte';
+export {
+    UserThemes,
+    UserThemeError,
+    parseUserThemeFile,
+    type ThemeStorage,
+    type UserThemeSnapshot,
+} from './settings/user-themes.svelte';
 
-export { parseWorkbenchLayout, type WorkbenchLayoutSnapshot, type LayoutStorage } from './layout/persistence';
+export {
+    parseWorkbenchLayout,
+    type WorkbenchLayoutSnapshot,
+    type LayoutStorage,
+} from './layout/persistence';
 
 export { browserWorkspace } from './provider/browser-workspace';
+
+export { default as WorkbenchShell } from '../desktop/components/workbench-shell.svelte';
+export { default as CommandCenter } from '../desktop/components/command.svelte';
+export { CommandPicker as CommandSurface } from '@milo-platform/ui/command';
+export { AppearanceRuntime, provideAppearance, useAppearance } from './settings/appearance.svelte';
+export { default as AppearanceSettings } from './settings/AppearanceSettings.svelte';
+export { default as AppearanceLifecycle } from './settings/AppearanceLifecycle.svelte';

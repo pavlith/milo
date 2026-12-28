@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { themeID } from "./state";
+    import { AppearanceSettings, useAppearance } from '@pavlith/ide/appearance';
     import { SettingsContent, SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
     import ModalDialog from "@milo-platform/ui/modal-dialog";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -8,7 +10,7 @@
     import SettingControl from "./setting-control.svelte";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
-    import type { SettingsPage } from "@milo-platform/workbench/contributions";
+    import type { SettingsPage } from "@pavlith/ide/runtime/contributions";
     import type { Readable } from "svelte/store";
     import { horizontalScroll } from "@pavlith/ide/presentation/horizontal-scroll";
     import * as AlertDialog from "@milo-platform/ui/alert-dialog";
@@ -32,6 +34,7 @@
     import { useSystemState } from "../system-state";
     import { type SettingsNavigation, settingsFocus, settingsOpen } from "./dialog";
 
+    const appearance = useAppearance();
     const { settings, settingPending, updateSetting, resetSettingsCategory } = useSystemState();
     let {
         selectedCategory,
@@ -315,7 +318,8 @@
                                     </SettingsGroup>
                                 {/each}
                             {:else}
-                                {#each categoryEntries as entry (entry.schema.id)}
+                                {#if category === 'appearance'}<AppearanceSettings {appearance} />{/if}
+                                {#each categoryEntries.filter(entry => category !== "appearance" || entry.schema.id !== themeID) as entry (entry.schema.id)}
                                     {@render settingRow(entry)}
                                 {:else}
                                     <EmptyState class="py-3" message={$t("settings.empty")} />

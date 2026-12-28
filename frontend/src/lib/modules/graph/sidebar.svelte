@@ -15,7 +15,7 @@
     import { language, t } from "$lib/i18n";
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
     import { resourceAddress } from "./discovery";
-    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { useActions } from "@pavlith/ide/runtime/actions/context";
     import { graphNavigation } from "./navigation";
     import { loadResourceRelations } from "./resources";
     import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";

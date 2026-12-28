@@ -1,6 +1,6 @@
 <script lang="ts">
     import StatusBar from "@pavlith/ide/desktop/components/status-bar.svelte";
-    import type { EditorStatus, StatusItem } from "@milo-platform/workbench/contributions";
+    import type { EditorStatus, StatusItem } from "@pavlith/ide/runtime/contributions";
     import { useSystemState } from "$lib/modules/system-state";
     import { editorStatusID, preference } from "./settings/state";
     const { settings } = useSystemState();

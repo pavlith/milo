@@ -40,9 +40,20 @@ function resize(group: PaneGroup | undefined, sizes: PaneSize[], extent: number)
 }
 
 export class Layout {
-    mode = $state<'normal' | 'focus' | 'zen'>('normal');
-    toggleFocusMode = () => { this.mode = this.mode === 'focus' ? 'normal' : 'focus'; this.focusEditor(); };
-    toggleZenMode = () => { this.mode = this.mode === 'zen' ? 'normal' : 'zen'; this.focusEditor(); };
+    get mode() {
+        return this.runtime.mode;
+    }
+    set mode(value: import('../layout/runtime.svelte').LayoutMode) {
+        this.runtime.mode = value;
+    }
+    toggleFocusMode = () => {
+        this.mode = this.mode === 'focus' ? 'normal' : 'focus';
+        this.focusEditor();
+    };
+    toggleZenMode = () => {
+        this.mode = this.mode === 'zen' ? 'normal' : 'zen';
+        this.focusEditor();
+    };
     private focusEditor() {
         void tick().then(() => {
             const editor = this.bench.editors?.instances.get(this.bench.current);
@@ -50,12 +61,16 @@ export class Layout {
             else this.bench.container?.focus({ preventScroll: true });
         });
     }
-    applyPreset = (preset: 'default' | 'editor' | 'review') => {
+    applyPreset = (preset: import('../layout/runtime.svelte').LayoutPreset) => {
+        if (preset === 'custom') {
+            this.runtime.applyPreset(preset);
+            return;
+        }
         this.mode = 'normal';
-        this.runtime.reset();
-        this.primaryView = preset === 'editor' ? null : 'Explorer';
-        this.secondaryView = preset === 'review' ? 'Settings' : null;
-        this.panelVisible = preset === 'review';
+        this.runtime.applyPreset(preset);
+        this.primaryView = preset === 'minimal' ? null : 'Explorer';
+        this.secondaryView = preset === 'data' ? 'Settings' : null;
+        this.panelVisible = preset === 'data';
         this.scheduleSave();
         this.focusEditor();
     };
@@ -128,7 +143,10 @@ export class Layout {
     snapshot(): WorkbenchLayoutSnapshot {
         return {
             version: 1,
-            editor: serializeEditorWorkspace(this.bench.runtime.manager.state, this.bench.runtime.registry),
+            editor: serializeEditorWorkspace(
+                this.bench.runtime.manager.state,
+                this.bench.runtime.registry
+            ),
             shell: this.runtime.snapshot(),
             primaryView: this.selectedPrimary,
             secondaryView: this.selectedSecondary,
@@ -140,7 +158,8 @@ export class Layout {
     restore(value: unknown): boolean {
         const valid = parseWorkbenchLayout(value);
         if (!valid) return false;
-        if (valid.editor !== undefined && !this.bench.runtime.manager.restore(valid.editor)) return false;
+        if (valid.editor !== undefined && !this.bench.runtime.manager.restore(valid.editor))
+            return false;
         this.runtime.restore(valid.shell);
         this.selectedPrimary = valid.primaryView;
         this.selectedSecondary = valid.secondaryView;
@@ -234,6 +253,12 @@ export class Layout {
         );
     }
     /** Canonical shell tree, including measured sizes; editor sessions are owned separately. */
+    resetSplit(id: string) {
+        this.runtime.resetSplit(id);
+    }
+    renderSnapshot() {
+        return this.runtime.renderSnapshot();
+    }
     shellSnapshot() {
         return this.runtime.snapshot();
     }

@@ -3,15 +3,15 @@
     import Folder from "@lucide/svelte/icons/folder";
     import FileText from "@lucide/svelte/icons/file-text";
     import ContributedDialog from "@pavlith/ide/desktop/components/contributed-dialog.svelte";
-    import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
+    import { createViewRefresh } from "@pavlith/ide/runtime/shared/view-refresh";
     import SidebarForm from "./sidebar-form.svelte";
     import { onMount, tick } from "svelte";
-    import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
-    import { provideActions } from "@milo-platform/workbench/actions/context";
-    import { paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+    import { ActionRegistry } from "@pavlith/ide/runtime/actions/registry";
+    import { provideActions } from "@pavlith/ide/runtime/actions/context";
+    import { paneAction, workbenchOwner } from "@pavlith/ide/runtime/actions/ids";
     import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
-    import { ContributionRegistry } from "@milo-platform/workbench/contributions";
-    import { SearchRegistry } from "@milo-platform/workbench/search/registry";
+    import { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
+    import { SearchRegistry } from "@pavlith/ide/runtime/search/registry";
     import SidebarPart from "@pavlith/ide/desktop/components/sidebar-part.svelte";
     import {
         defaultViewState, loadViewState, moveSidebarView, saveViewState, sidebarLayout,

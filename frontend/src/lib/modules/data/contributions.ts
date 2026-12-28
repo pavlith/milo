@@ -1,5 +1,5 @@
 import { Database } from "@lucide/svelte";
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 import { Events } from "@wailsio/runtime";
 import { MiloDataChanged } from "../../../../bindings/events";
 import { dataClient, invalidateDataCatalog } from "./client";

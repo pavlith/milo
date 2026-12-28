@@ -1,7 +1,7 @@
-import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
-import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
-import type { ResizableRegion } from "@milo-platform/workbench/state";
-import { layoutRegions } from "@milo-platform/workbench/actions/layout";
+import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
+import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "@pavlith/ide/runtime/actions/ids";
+import type { ResizableRegion } from "@pavlith/ide/runtime/state";
+import { layoutRegions } from "@pavlith/ide/runtime/actions/layout";
 
 export function registerWorkbenchMenu(
     registry: ContributionRegistry,

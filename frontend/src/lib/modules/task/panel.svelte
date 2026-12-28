@@ -4,7 +4,7 @@
     import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { taskPresentation, taskPresenters } from "./presenter";
-    import type { PanelProps } from "@milo-platform/workbench/contributions";
+    import type { PanelProps } from "@pavlith/ide/runtime/contributions";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { X } from "@lucide/svelte";
     import { Portal } from "bits-ui";

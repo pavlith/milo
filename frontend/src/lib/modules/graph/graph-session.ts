@@ -1,4 +1,4 @@
-import type { EditorSession } from "@milo-platform/workbench/editors/lifecycle";
+import type { EditorSession } from "@pavlith/ide/runtime/editors/lifecycle";
 import type { GraphCanvasState } from "@milo-platform/view/graph";
 import type { GraphDirection, GraphProjection, KnowledgeGraphResult, TypePresentation } from "./graph-data";
 import type { RelationCatalog } from "./relation-presentation";

@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { profileAppearance } from '$lib/appearance.svelte';
+    import { provideAppearance, AppearanceLifecycle } from '@pavlith/ide/appearance';
+    import { provideUIStyleScope } from "@milo-platform/ui/style-scope";
     import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import AppMenu from "@pavlith/ide/desktop/components/app-menu.svelte";
@@ -10,21 +13,23 @@
         type ContributionSelection,
     } from "@pavlith/ide/desktop/components/layout-visibility";
     import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
-    import type { ComponentView } from "@milo-platform/workbench/contributions";
+    import type { ComponentView } from "@pavlith/ide/runtime/contributions";
     import ContributedDialog from "@pavlith/ide/desktop/components/contributed-dialog.svelte";
     import Command from "@pavlith/ide/desktop/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "@pavlith/ide/desktop/components/editor-area/close-dialog.svelte";
+    import mark from "./assets/milo-mark.svg";
+    import WorkbenchShell from "@pavlith/ide/desktop/components/workbench-shell.svelte";
     import WorkbenchLayout from "@pavlith/ide/desktop/components/workbench-layout.svelte";
     import { focusWorkbenchRegion } from "@pavlith/ide/desktop/components/workbench-focus";
     import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
     import WorkbenchHeader, { paneIcons } from "@pavlith/ide/desktop/components/workbench-header.svelte";
     import { registerWelcome } from "$lib/editors/builtins";
-    import { activeTab } from "@milo-platform/workbench/editors/model";
-    import { t } from "$lib/i18n";
-    import { actionLayer, focusFlags, provideActions } from "@milo-platform/workbench/actions/context";
-    import { actionIDs, welcomeEditor, workbenchOwner } from "@milo-platform/workbench/actions/ids";
-    import { titleOf, type Action, type ContextFlag } from "@milo-platform/workbench/actions/registry";
-    import { bindShortcuts } from "@milo-platform/workbench/actions/shortcuts";
+    import { activeTab } from "@pavlith/ide/runtime/editors/model";
+    import { t, language } from "$lib/i18n";
+    import { actionLayer, focusFlags, provideActions } from "@pavlith/ide/runtime/actions/context";
+    import { actionIDs, welcomeEditor, workbenchOwner } from "@pavlith/ide/runtime/actions/ids";
+    import { titleOf, type Action, type ContextFlag } from "@pavlith/ide/runtime/actions/registry";
+    import { bindShortcuts } from "@pavlith/ide/runtime/actions/shortcuts";
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
@@ -44,11 +49,11 @@
     import SettingsLanguage from "$lib/modules/settings/language.svelte";
     import { providePlatform } from "$lib/platform/context";
     import type { DesktopPlatform } from "$lib/platform/types";
-    import { loadWorkbench, workspacePersistence, type ResizableRegion } from "@milo-platform/workbench/state";
+    import { loadWorkbench, workspacePersistence, type ResizableRegion } from "@pavlith/ide/runtime/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
-    import { registerLayoutActions } from "@milo-platform/workbench/actions/layout";
+    import { registerLayoutActions } from "@pavlith/ide/runtime/actions/layout";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
+    import { createWorkbenchRuntime } from "@pavlith/ide/runtime/shared/runtime";
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { onDestroy, onMount, untrack } from "svelte";
     import { writable } from "svelte/store";
@@ -57,9 +62,10 @@
     const props: { platform: DesktopPlatform } = $props();
     const platform = untrack(() => props.platform);
     providePlatform(platform);
-    provideWorkbenchPresentation({ translate: t, preferences: platform.preferences });
+    provideWorkbenchPresentation({ translate: t, preferences: platform.preferences, root: () => shell });
     provideWorkbenchUILabels();
     const { preferences, window: windowControls, lifecycle } = platform;
+    let shell = $state<HTMLElement>(undefined!);
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);
     let query = $state("");
@@ -91,9 +97,18 @@
         editorFeedback: dialog,
     });
     const { actions, contributions, registry, manager, lifetime } = runtime;
+    const appearanceProfile = profileAppearance(preferences);
+    const appearance = appearanceProfile.appearance;
+    provideAppearance(appearance);
+    lifetime.add(() => appearance.dispose());
+    $effect(() => {
+        appearance.prefs.locale = $language;
+    });
+    $effect(() => { try { appearanceProfile.save(); } catch (error) { console.error('Could not save appearance', error); } });
     lifetime.add(platform.dispose);
     onDestroy(() => { void lifetime.dispose(); });
     provideActions(actions);
+    provideUIStyleScope({ className: 'workbench-scope-' + manager.instanceId, style: () => appearance.variables, density: () => appearance.prefs.density });
     provideAgentRegistry(contributions);
     const system = createSystemState(platform.system, runtime);
     provideSystemState(system);
@@ -198,7 +213,7 @@
             add(
                 "action",
                 { id, title, binding: { key: "F6", noPrimary: true, shift: direction === -1, editable: true } },
-                { available, run: () => focusWorkbenchRegion(direction) }
+                { available, run: () => focusWorkbenchRegion(direction, shell) }
             );
         }
         registerLayoutActions(add, () => layout, {
@@ -273,7 +288,8 @@
             if (panelPreference?.owner === owner) setPanelPreference();
         }, (id) => layout?.revealActivity(id));
         lifetime.add(disconnectPlugins);
-        const unbind = bindShortcuts(actions);
+        const unbind = bindShortcuts(actions, window, undefined, undefined, event =>
+            event.target instanceof Element && (shell?.contains(event.target) || !!event.target.closest('.workbench-scope-' + manager.instanceId)));
         lifetime.add(unbind);
         const endNavigation = () => manager.endNavigation();
         const releaseNavigation = (event: KeyboardEvent) => {
@@ -301,27 +317,33 @@
 <svelte:head>
     <title>{active ? `${$t(active.title)} | ${appName}` : appName}</title>
 </svelte:head>
-<SettingsTheme />
+<SettingsTheme {appearance} restored={appearanceProfile.restored} />
+<AppearanceLifecycle {appearance} report={error => console.error(error)} />
 <SettingsLanguage />
 
-<div class="contents" inert={paletteOpen || !!$activeDialog}>
+<WorkbenchShell zen={layout?.isZenMode()} style={appearance.variables} data-density={appearance.prefs.density} onfocusin={() => appearance.activate()} bind:element={shell} inert={paletteOpen || !!$activeDialog}>
+    {#snippet header()}
     <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen}>
+        {#snippet brand()}<img src={mark} alt={appName} class="size-5 bg-foreground rounded-sm invert dark:invert-0" />{/snippet}
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
-
+    {/snippet}
+    {#snippet children()}
     <WorkbenchLayout bind:this={layout} activities={$activities} views={$views} {manager} {editor} {choices}>
         {#snippet panel(open, maximized)}
             <SystemPanel panels={$panels} selected={panelView} select={selectPanel} {open} {maximized} />
         {/snippet}
     </WorkbenchLayout>
-
+    {/snippet}
+    {#snippet status()}
     <SystemFooter
         title={active ? $t(active.title) : $t("pane.empty.title")}
         group={editor.groups.length > 1 ? groupIndex + 1 : undefined}
         dirty={active?.dirty}
         items={$statusItems}
     />
-</div>
+    {/snippet}
+</WorkbenchShell>
 
 <Command bind:open={paletteOpen} bind:query {runtime} origin={paletteOrigin} />
 

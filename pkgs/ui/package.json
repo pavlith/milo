@@ -70,7 +70,7 @@
         "@milo-platform/theme": "workspace:*",
         "@lucide/svelte": "catalog:",
         "bits-ui": "catalog:",
-        "clsx": "^2.1.1",
+        "clsx": "catalog:",
         "paneforge": "catalog:",
         "tailwind-merge": "3.7.3",
         "tailwind-variants": "4.1.0",

@@ -4,10 +4,7 @@ import {
     activityClickOpens,
     activityStorageKey,
     loadContributionSelection,
-    panelPresentation,
     panelStorageKey,
-    paneVisible,
-    resetPane,
     saveContributionSelection,
     selectedActivity,
     selectedPanel,
@@ -47,42 +44,6 @@ test("the activity preference survives deferred contributions and never selects 
     assert.equal(loadContributionSelection(activityStorageKey, storage), undefined);
 });
 
-test("Focus Mode masks PaneForge visibility without changing live or remembered sizes", () => {
-    const makePane = (size, remembered) => ({
-        size,
-        remembered,
-        isExpanded() {
-            return this.size > 0;
-        },
-        resize(next) {
-            this.size = next;
-        },
-        collapse() {
-            if (this.size > 0) this.remembered = this.size;
-            this.size = 0;
-        },
-    });
-    const panes = {
-        primary: makePane(31, 24),
-        panel: makePane(39, 26),
-        secondary: makePane(0, 27),
-    };
-    const geometry = () => layoutRegions.map((region) => [panes[region].size, panes[region].remembered]);
-    const visible = (focus) => layoutRegions.map((region) => paneVisible(panes[region], focus));
-    const before = geometry();
-    assert.deepEqual(visible(false), [true, true, false]);
-    assert.deepEqual(visible(true), [false, false, false]);
-    assert.deepEqual(visible(false), [true, true, false]);
-    assert.deepEqual(geometry(), before);
-    assert.equal(paneVisible(panes.primary, false, false), false);
-
-    for (const region of layoutRegions) resetPane(panes[region], region);
-    assert.deepEqual(geometry(), [
-        [paneDefaults.primary.size, 24],
-        [0, paneDefaults.panel.size],
-        [0, paneDefaults.secondary.size],
-    ]);
-});
 
 test("layout actions use distinct shortcuts and preserve owner and modal isolation", async () => {
     let layer = "workbench";
@@ -149,21 +110,4 @@ test("panel preference restores only the saved owner and falls back without repl
     assert.equal(selectedPanel([output, plugin], saved), plugin);
     saveContributionSelection(panelStorageKey, undefined, storage);
     assert.equal(selectedPanel([output, plugin], loadContributionSelection(panelStorageKey, storage)), output);
-});
-
-test("Bottom Panel maximization and Focus Mode preserve PaneForge height and respect collapse", () => {
-    const pane = {
-        height: 34,
-        isExpanded() {
-            return this.height > 0;
-        },
-    };
-    assert.equal(panelPresentation(pane, false, false), "normal");
-    assert.equal(panelPresentation(pane, false, true), "maximized");
-    assert.equal(panelPresentation(pane, true, true), "hidden");
-    assert.equal(panelPresentation(pane, false, true), "maximized");
-    assert.equal(panelPresentation(pane, false, false), "normal");
-    assert.equal(pane.height, 34);
-    pane.height = 0;
-    assert.equal(panelPresentation(pane, false, true), "hidden");
 });

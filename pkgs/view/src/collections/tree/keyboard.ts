@@ -19,7 +19,7 @@ export function treeKeyboard(root: HTMLElement, vertical = true) {
             case "ArrowRight":
             case "ArrowLeft": {
                 const controls = node.getAttribute("data-tree-node");
-                const branch = controls ? document.getElementById(controls) : null;
+                const branch = controls ? Array.from(root.querySelectorAll<HTMLElement>("[data-tree-branch]")).find(branch => branch.id === controls) : null;
                 const wasOpen = !!branch && !branch.hidden;
                 const toggle = node.parentElement?.querySelector<HTMLButtonElement>("[data-tree-toggle]");
                 if (event.key === "ArrowRight") {

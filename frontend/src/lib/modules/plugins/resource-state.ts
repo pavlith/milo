@@ -1,5 +1,5 @@
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import type { EditorTab } from "@milo-platform/workbench/editors/model";
+import type { EditorTab } from "@pavlith/ide/runtime/editors/model";
 
 /** Report only status, across all owned tabs, including inactive groups/tabs. */
 export function resourceTabStatus(

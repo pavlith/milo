@@ -8,7 +8,8 @@ test('recursive layout keeps instance visibility and split references independen
     await expect(first.getByTestId('editor-group:2')).toBeVisible();
     await expect(first.getByLabel('Registered splits')).toHaveText('3');
     await first.getByRole('button', { name: 'Toggle sidebar' }).click();
-    await expect(first.getByTestId('primary-sidebar')).toHaveCount(0);
+    await expect(first.getByTestId('primary-sidebar')).not.toBeVisible();
+    await expect(first.getByTestId('primary-sidebar')).toHaveCount(1);
     await expect(second.getByTestId('primary-sidebar')).toBeVisible();
     await first.getByRole('textbox', { name: 'Editor draft' }).fill('Retained draft');
     await first.getByRole('button', { name: 'Show panel' }).click();
