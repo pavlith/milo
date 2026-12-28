@@ -7,3 +7,20 @@ export function createDocumentLoader(load: () => Promise<string>): () => Promise
         throw error;
     }));
 }
+
+/** Warm only the document cache; never instantiate a plugin surface. */
+export function scheduleDocumentPreload(load: () => Promise<string>, signal: AbortSignal, delay = 250): () => void {
+    if (signal.aborted) return () => {};
+    const cancel = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+    };
+    const timer = setTimeout(() => {
+        cancel();
+        if (!signal.aborted) void Promise.resolve().then(() => {
+            if (!signal.aborted) return load();
+        }).catch(() => { /* Demand loading can retry. */ });
+    }, delay);
+    signal.addEventListener("abort", cancel, { once: true });
+    return cancel;
+}
