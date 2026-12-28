@@ -110,6 +110,20 @@ export function connectPlugins(
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
         const viewStates = pluginViewPreferences(preferences, owner);
         const viewRefreshers = new Map<string, () => void>();
+        const evictionGuards = new Map<string, Set<() => boolean>>();
+        const attachEvictionGuard = (id: string, guard: () => boolean) => {
+            const guards = evictionGuards.get(id) ?? new Set<() => boolean>();
+            guards.add(guard);
+            evictionGuards.set(id, guards);
+            return () => {
+                guards.delete(guard);
+                if (!guards.size && evictionGuards.get(id) === guards) evictionGuards.delete(id);
+            };
+        };
+        const canEvictView = (id: string) => {
+            const guards = evictionGuards.get(id);
+            return !!guards?.size && [...guards].every((guard) => guard());
+        };
         const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
         const editorAnchors = createEditorAnchors();
@@ -185,6 +199,7 @@ export function connectPlugins(
                         registry.searches.invalidate(owner);
                     },
                     attachRefresh,
+                    attachEvictionGuard: kind === "view" ? (guard) => attachEvictionGuard(entry.id, guard) : undefined,
                     refreshView: (id) => viewRefreshers.get(id)?.(),
                     updateResourceTitles: (editor, resource, title, iconName) => {
                         if (!ownedResource(editor, resource)) return;
@@ -344,19 +359,21 @@ export function connectPlugins(
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
+                        canEvict: () => canEvictView(entry.id),
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else if (entry.id === inspectorId) {
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, {
+                        canEvict: () => canEvictView(entry.id),
                         component: component<Record<string, never>>("view", entry, undefined, attach),
                         icon,
                         refresh,
                         when: ({ activeTab }) => activeTab?.ownerId === owner,
                     });
                 } else {
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon, canEvict: () => canEvictView(entry.id) });
                 }
             }
             for (const entry of c.editors ?? []) {
