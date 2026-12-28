@@ -117,16 +117,26 @@ export function createSidebarPresentation(
     let scrollTop = saved.scrollTop;
     let navigation: SidebarNavigation | undefined;
     let previous = initial;
-    function persist() {
+    function persist(force = false) {
         if (!navigation) return;
         const value = sidebarStateJSON({ ...navigation, scrollTop });
-        if (value !== previous) {
+        if (force || value !== previous) {
             write(value);
             previous = value;
         }
     }
     return {
         saved,
+        /** Publish the latest presentation before disposal; false if not initialized. */
+        flush(element?: Pick<HTMLElement, "scrollTop"> | null): boolean {
+            if (!navigation) return false;
+            if (element) {
+                const position = scroll.capture(element);
+                if (position !== undefined) scrollTop = position;
+            }
+            persist(true);
+            return true;
+        },
         restore: scroll.restore,
         capture(element: Pick<HTMLElement, "scrollTop">) {
             const position = scroll.capture(element);
