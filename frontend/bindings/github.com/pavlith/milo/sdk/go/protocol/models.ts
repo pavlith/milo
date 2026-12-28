@@ -238,6 +238,7 @@ export interface View {
     "region": string;
     "activity"?: string;
     "movable"?: boolean;
+    "retention"?: string;
     "navigation"?: ViewNavigation | null;
 }
 
