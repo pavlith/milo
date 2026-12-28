@@ -107,7 +107,8 @@
                 return false;
             }
         };
-        const prune = () => {
+        const lifetime = new AbortController();
+        const prune = async () => {
             const now = Date.now();
             const current = untrack(() => visitedPrimary);
             const next = new Set([...current].filter((key) => keys.has(key)));
@@ -118,6 +119,7 @@
                 next.add(active);
                 lastUsed.set(active, now);
             }
+            if (next.size !== current.size || [...next].some((key) => !current.has(key))) visitedPrimary = new Set(next);
             const cached = eligible.filter(({ id }) => next.has(id)).map((entry) => ({
                 ...entry, active: entry.id === active, lastUsedAt: lastUsed.get(entry.id) ?? now,
                 protected: entry.id === active || !entry.recreatable || !canEvict(entry),
@@ -125,17 +127,31 @@
             for (const id of planSurfaceEvictions(cached, now)) {
                 const candidate = cached.find((entry) => entry.id === id);
                 if (!candidate || !canEvict(candidate)) continue;
+                const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(2000)]);
+                const preparations = candidate.views.flatMap((view) =>
+                    view.kind === 'custom' && view.prepareEviction ? [view.prepareEviction] : []);
+                let ready = false;
+                try {
+                    ready = await Promise.race([
+                        Promise.all(preparations.map((prepare) => prepare(signal))).then((results) => results.every(Boolean)),
+                        new Promise<boolean>((resolve) => signal.addEventListener('abort', () => resolve(false), { once: true })),
+                    ]);
+                } catch { /* Fail closed. */ }
+                if (lifetime.signal.aborted) return;
+                if (!ready || signal.aborted || !canEvict(candidate) || untrack(() => activity && activityKey(activity) === id)) continue;
                 next.delete(id);
                 lastUsed.delete(id);
             }
-            if (next.size !== current.size || [...next].some((key) => !current.has(key)))
+            if (lifetime.signal.aborted) return;
+            const retained = untrack(() => visitedPrimary);
+            if (next.size !== retained.size || [...next].some((key) => !retained.has(key)))
                 visitedPrimary = next;
             const deadlines = cached.filter((entry) => next.has(entry.id) && !entry.active && entry.recreatable)
                 .map((entry) => entry.lastUsedAt + defaultSurfaceCachePolicy.idleTimeoutMs);
             if (deadlines.length) timer = setTimeout(prune, Math.max(30_000, Math.min(...deadlines) - now));
         };
         prune();
-        return () => clearTimeout(timer);
+        return () => { lifetime.abort(); clearTimeout(timer); };
     });
     const secondaryViews = $derived(sidebars.secondary);
     const secondaryContent = $derived(secondaryPresentation(activities, secondaryViews, viewState));
