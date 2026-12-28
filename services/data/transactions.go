@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	dataapi "github.com/pavlith/milo/sdk/go/data"
@@ -20,6 +21,16 @@ type CollectionMutationResult = dataapi.CollectionMutationResult
 // multiple collections. Authorization and schema revisions are checked
 // inside the transaction before executing any mutations.
 func (s *Service) MutateCollections(ctx context.Context, owner string, batch []CollectionMutation) ([]CollectionMutationResult, error) {
+	return s.runMutations(ctx, owner, batch, false)
+}
+
+// PreviewCollections runs the same permission, constraint and relation checks
+// as commit, without publishing rows, feed entries or resource changes.
+func (s *Service) PreviewCollections(ctx context.Context, owner string, batch []CollectionMutation) ([]CollectionMutationResult, error) {
+	return s.runMutations(ctx, owner, batch, true)
+}
+
+func (s *Service) runMutations(ctx context.Context, owner string, batch []CollectionMutation, preview bool) ([]CollectionMutationResult, error) {
 	if !validOwner(owner) || len(batch) == 0 || len(batch) > MaxTransactionCollections {
 		return nil, ErrInvalid
 	}
@@ -52,6 +63,7 @@ func (s *Service) MutateCollections(ctx context.Context, owner string, batch []C
 		return nil, ErrUnavailable
 	}
 	out := make([]CollectionMutationResult, 0, len(batch))
+	rollback := errors.New("successful mutation preview")
 	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		schemas := make([]CollectionSchema, len(batch))
 		for i, group := range batch {
@@ -111,8 +123,17 @@ func (s *Service) MutateCollections(ctx context.Context, owner string, batch []C
 		if err := validateInternalTargets(ctx, tx, owner, targets); err != nil {
 			return err
 		}
-		return validateDeletedTargets(ctx, tx, owner, deleted)
+		if err := validateDeletedTargets(ctx, tx, owner, deleted); err != nil {
+			return err
+		}
+		if preview {
+			return rollback
+		}
+		return nil
 	})
+	if err == rollback {
+		return out, ctx.Err()
+	}
 	if err != nil {
 		return nil, err
 	}

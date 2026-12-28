@@ -266,7 +266,7 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 			return nil, ErrInvalid
 		}
 		value, err = s.QueryRecords(ctx, owner, req.CollectionID, req.Query)
-	case "record.mutate":
+	case "record.mutate", "record.preview":
 		if method != dataapi.WriteMethod {
 			return nil, ErrPermission
 		}
@@ -275,7 +275,11 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 			return nil, ErrInvalid
 		}
 		var result []CollectionMutationResult
-		result, err = s.MutateCollections(ctx, owner, req.Collections)
+		if wire.Operation == "record.preview" {
+			result, err = s.PreviewCollections(ctx, owner, req.Collections)
+		} else {
+			result, err = s.MutateCollections(ctx, owner, req.Collections)
+		}
 		value = mutationReceipts(result)
 	case "indexes.get":
 		if method != dataapi.ReadMethod {

@@ -29,6 +29,19 @@ func TestMultiCollectionTransactionAndTombstone(t *testing.T) {
 		t.Fatalf("partial commit: %v", err)
 	}
 	batch[1].Operations = []RecordMutation{{Kind: InsertRecord, ID: r}}
+	if _, err := s.PreviewCollections(ctx, "other.plugin", batch); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if result, err := s.PreviewCollections(ctx, owner, batch); err != nil || len(result) != 2 {
+		t.Fatal(result, err)
+	}
+	if _, err := s.GetRecord(ctx, owner, a, r); !errors.Is(err, ErrNotFound) {
+		t.Fatal("preview persisted", err)
+	}
+	var changes int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM data_changes WHERE record_id=?", r).Scan(&changes); err != nil || changes != 0 {
+		t.Fatal(changes, err)
+	}
 	if _, err := s.MutateCollections(ctx, owner, batch); err != nil {
 		t.Fatal(err)
 	}

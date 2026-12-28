@@ -309,6 +309,13 @@ export function createDataStore(call: DataStoreCall) {
             call<RecordPage>("data.store.read", { operation: "record.list", input }, signal),
         queryRecords: (input: { collectionId: string; query: RecordQuery }, signal?: AbortSignal) =>
             call<QueryResult>("data.store.read", { operation: "record.query", input }, signal),
+        previewCollections: (collections: CollectionMutation[], signal?: AbortSignal) =>
+            call<CollectionReceipt[]>(
+                "data.store.write",
+                { operation: "record.preview", input: { collections } },
+                signal,
+            ),
+
         mutateCollections: (collections: CollectionMutation[], signal?: AbortSignal) =>
             call<CollectionReceipt[]>(
                 "data.store.write",

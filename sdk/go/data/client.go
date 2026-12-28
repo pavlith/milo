@@ -75,6 +75,9 @@ func (c *Client) QueryRecords(ctx context.Context, req QueryRequest) (QueryResul
 	return request[QueryResult](ctx, c, ReadMethod, "record.query", req)
 }
 
+func (c *Client) PreviewCollections(ctx context.Context, req MutationRequest) ([]CollectionReceipt, error) {
+	return request[[]CollectionReceipt](ctx, c, WriteMethod, "record.preview", req)
+}
 func (c *Client) MutateCollections(ctx context.Context, req MutationRequest) ([]CollectionReceipt, error) {
 	return request[[]CollectionReceipt](ctx, c, WriteMethod, "record.mutate", req)
 }
