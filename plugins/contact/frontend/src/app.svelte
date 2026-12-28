@@ -48,7 +48,7 @@
         {:else if surface.kind === "view" && surface.id === "pavlith.contact.inspector"}
             <Inspector {bridge} {client} {locale} resource={context.resources[0]?.resource} />
         {:else if surface.kind === "view" && surface.id === "pavlith.contact.sidebar"}
-            <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
+            <Sidebar {bridge} onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 active={context.resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if surface.kind === "editor" && surface.id === "pavlith.contact.browser"}
