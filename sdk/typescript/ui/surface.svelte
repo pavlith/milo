@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-    import { onMount, type Snippet } from "svelte";
+    import { onMount, tick, type Snippet } from "svelte";
     import { appearanceColorTokens, type AppearanceColors } from "@milo-platform/theme/appearance";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
@@ -137,6 +137,7 @@
             connected.onResources((resources) => { context = { surface: connected.surface, resources }; });
             cleanup = onConnected?.(connected);
             bridge = connected;
+            void tick().then(() => { if (alive) connected.markReady(); });
         }).catch(() => {
             release();
             if (alive) error = true;
