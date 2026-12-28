@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
+    import type { PluginBridge } from "@milo-platform/plugin-ui";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { latestRequest } from "@milo-platform/view/pagination";
@@ -12,8 +13,8 @@
     import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale, active, onRefresh, onDataChanged, onGroupRemoved, presentation }: {
-        client: ContactClient; locale: Locale; active?: string; onRefresh: (fn: () => void) => () => void;
+    let { client, locale, active, onRefresh, onDataChanged, onGroupRemoved, presentation, bridge }: {
+        bridge: PluginBridge; client: ContactClient; locale: Locale; active?: string; onRefresh: (fn: () => void) => () => void;
         onGroupRemoved: (id: string) => Promise<boolean>; presentation: PresentationState; onDataChanged: (fn: () => void) => () => void;
     } = $props();
 
@@ -122,8 +123,14 @@
             await tick();
             sidebar.restore(scroller);
         });
+        const stopEviction = bridge.onPrepareEviction(() => {
+            // Conservatively retain a surface after a confirmation was opened.
+            if (deleting || removing || loadState !== "ready") return false;
+            sidebar.save({ selected: lastSection, expanded: expanded ? ["groups"] : [] });
+            return sidebar.flush();
+        });
         const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
-        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stop(); };
+        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stopEviction(); stop(); };
     });
 </script>
 
