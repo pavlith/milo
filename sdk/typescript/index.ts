@@ -71,6 +71,7 @@ export type PluginBridge = OwnedTransport & {
     surface: Surface;
     dataStore: DataStoreClient;
     onLocale: (listener: (locale: Locale) => void) => () => void;
+    markReady: () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Ephemeral anchor for this editor tab; acknowledge after handling. */
@@ -236,6 +237,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     ? event.data.tableColumns : new Map();
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },
+                    markReady: () => surfaceMessage("milo.surface.ready"),
                     onAppearance,
                     onLocale(listener) {
                         let current: Locale | undefined;
