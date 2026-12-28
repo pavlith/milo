@@ -91,6 +91,8 @@ export type ComponentView = ViewEntry & {
     retention?: "persistent" | "recreatable";
     /** Optional synchronous veto checked immediately before eviction. */
     canEvict?: () => boolean;
+    /** Prepare a recreatable view for disposal; false or rejection vetoes eviction. */
+    prepareEviction?: (signal: AbortSignal) => Promise<boolean>;
     /** Fill available sidebar height when expanded (e.g. a chat transcript). */
     fill?: boolean;
 } & ViewPlacement & ViewProvider;
@@ -182,6 +184,7 @@ type RuntimeKey =
     | "pressed"
     | "describe"
     | "canEvict"
+    | "prepareEviction"
     | "canRestore"
     | "createSession"
     | "visible"
@@ -409,6 +412,7 @@ export class ContributionRegistry {
             when: runtime.when,
             refresh: 'refresh' in runtime ? runtime.refresh : undefined,
             canEvict: 'canEvict' in runtime ? runtime.canEvict : undefined,
+            prepareEviction: 'prepareEviction' in runtime ? runtime.prepareEviction : undefined,
         };
     }
 
