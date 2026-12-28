@@ -16,7 +16,10 @@
     let migrationPlan = $state.raw<SchemaMigrationRequest>();
     let backfill = $state("{}");
     let allowDrops = $state(false), allowConversions = $state(false);
+    const configuration = $derived(JSON.stringify([fields, configs, backfill, allowDrops, allowConversions, schema.collection.revision]));
+    let reviewed = $state("");
     async function review() {
+        reviewed = configuration;
         preview = true; failed = false; migration = undefined; migrationPlan = undefined;
         if (!onmigrate) return;
         busy = true;
@@ -27,7 +30,7 @@
         } catch { failed = true; } finally { busy = false; }
     }
     async function applyMigration() {
-        if (!onmigrate || !migrationPlan || migration?.incompatible || busy) return;
+        if (!onmigrate || !migrationPlan || !migration || reviewed !== configuration || migration.incompatible || busy) return;
         busy = true; failed = false;
         try { await onmigrate({ ...migrationPlan, preview: false }); } catch { failed = true; } finally { busy = false; }
     }
@@ -73,6 +76,7 @@
                     {#snippet children(control)}<Textarea {...control} disabled={busy} value={field.options?.join("\n") ?? ""} onchange={event => field.options = event.currentTarget.value.split("\n").map(v => v.trim()).filter(Boolean)} />{/snippet}
                 </FormField>
             {/if}
+            <small>{field.id}</small>
             <details><summary>{locale === "ru" ? "Настройки: подписи, валюта, ссылки, значение по умолчанию" : "Configuration: labels, currency, references, default"}</summary>
                 <Textarea aria-label={locale === "ru" ? "Настройки JSON" : "JSON configuration"} bind:value={configs[field.id]} disabled={busy} />
                 <code>{'{"optionLabels":{"id":"Label"},"currency":"RUB","precision":2,"allowedOwners":["milo.data"],"allowedTypes":["record"],"default":null}'}</code>
@@ -95,14 +99,14 @@
                 <label><Checkbox bind:checked={allowDrops} onchange={() => migration = undefined} />{locale === "ru" ? "Разрешить удаление значений удалённых полей" : "Allow discarding values of removed fields"}</label>
                 <Textarea aria-label={locale === "ru" ? "Заполнение по ID поля (JSON)" : "Backfill by field ID (JSON)"} bind:value={backfill} onchange={() => migration = undefined} />
                 <Button variant="outline" disabled={busy} onclick={() => void review()}>{locale === "ru" ? "Рассчитать миграцию" : "Preview migration"}</Button>
-                {#if migration}
+                {#if migration && reviewed === configuration}
                     <p>{locale === "ru" ? "Записей / несовместимых значений" : "Records / incompatible values"}: {migration.records} / {migration.incompatible}</p>
                     <p>{locale === "ru" ? "Связи / представления / индексы" : "Incoming links / views / indexes"}: {migration.dependencies.incomingRelations} / {migration.dependencies.views} / {migration.dependencies.indexes}</p>
                     {#each migration.issues as issue}<p>{issue.recordId} · {issue.fieldId} · {issue.reason}</p>{/each}
                     <p>{locale === "ru" ? "Будет применён только рассчитанный выше план." : "Only the plan previewed above will be applied."}</p>
                     <Button disabled={busy || migration.incompatible > 0} onclick={() => void applyMigration()}>{locale === "ru" ? "Подтвердить миграцию" : "Confirm migration"}</Button>
                 {/if}
-            {:else}<Button disabled={busy} onclick={() => void save()}>{locale === "ru" ? "Применить изменения" : "Apply changes"}</Button>{/if}
+            {:else}<Button disabled={busy || reviewed !== configuration} onclick={() => void save()}>{locale === "ru" ? "Применить изменения" : "Apply changes"}</Button>{/if}
         </aside>
     {/if}
     {#if failed}<p role="alert">{locale === "ru" ? "Схема не сохранена. Проверьте значения, зависимости и ревизию. Заполненные поля требуют явной миграции." : "Schema was not saved. Check values, dependencies and revision. Populated fields require an explicit migration."}</p>{/if}

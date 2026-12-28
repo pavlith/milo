@@ -16,6 +16,7 @@
     import FieldEditor from "../fields/field-editor.svelte";
     import { fieldRegistry } from "../fields/registry";
     import RecordForm from "../record/record-form.svelte";
+    import ComputedEditor from "../schema/computed-editor.svelte";
     import SchemaDesigner from "../schema/schema-designer.svelte";
     import Transfer from "./transfer.svelte";
     import type { DataExplorerSession } from "../record/session";
@@ -44,7 +45,7 @@
     let activity = $state.raw<ChangeEvent[]>([]), computed = $state.raw<ComputedValue[]>([]), relations = $state.raw<RecordRelation[]>([]), backlinks = $state.raw<RecordRelation[]>([]);
     let inline = $state<string>(), inlineValue = $state<JSONValue>(null), inlineValid = $state(true);
     let viewName = $state(""), indexKind = $state<IndexSpec["kind"]>("normal"), indexFields = $state<string[]>([]);
-    let computedDraft = $state("[]"), computedSpecs = $state.raw<ComputedSpec[]>([]);
+    let computedDraft = $state("[]"), computedRevision = $state(0);
     let recordForm = $state<RecordForm>();
     let dirty = $state(untrack(() => !!session.dirty));
     $effect(() => { session.active = active; session.creating = creating; });
@@ -68,6 +69,7 @@
                         schemaRevision: metadata.collection.revision, after: cursor, limit: 50,
                         count: true, text: queryText || undefined, filter: queryFilter, sort: order,
                     } }, lifetime.signal);
+                    const previous = active;
                     const target = pendingRecord && !dirty && !creating && !active ? pendingRecord : active?.id;
                     let current = records.items.find(r => r.id === target);
                     if (target && !current && !dirty) {
@@ -75,12 +77,19 @@
                     }
                     lifetime.signal.throwIfAborted();
                     pendingRecord = undefined;
-                    if (!dirty && !creating && current && (!active || active.id === current.id)) {
+                    if (!dirty && !creating && current && active === previous) {
                         session.draft = undefined;
                         active = current;
                     }
-                    schema = metadata; result = records; views = catalog; indexes = ix.indexes; computedSpecs = specs;
-                    computedDraft = JSON.stringify(specs, null, 2);
+                    if (schema?.collection.revision !== metadata.collection.revision) {
+                        if (dirty) { failed = true; return; }
+                        schema = metadata;
+                    }
+                    result = records; views = catalog; indexes = ix.indexes;
+                    if (computedRevision !== metadata.collection.revision) {
+                        computedDraft = JSON.stringify(specs, null, 2);
+                        computedRevision = metadata.collection.revision;
+                    }
                     if (viewID && !catalog.views.some(v => v.definition.id === viewID && v.valid)) chooseView("");
 
                 } catch { if (!lifetime.signal.aborted) { failed = true; result = undefined; } }
@@ -179,6 +188,14 @@
                 <Button disabled={writing || !indexFields.length} onclick={() => void write(() => client.replaceIndexes({ collectionId, revision: schema!.collection.revision, indexes: [...indexes, { id: crypto.randomUUID().replaceAll("-", ""), kind: indexKind, fields: indexFields }] }))}>{labels.addIndex}</Button>
             </div>
             <h3>{labels.computed}</h3>
+            <ComputedEditor {client} {schema} {locale} disabled={writing || busy} append={spec => {
+                try {
+                    const draft: ComputedSpec[] = JSON.parse(computedDraft);
+                    draft.push(spec);
+                    computedDraft = JSON.stringify(draft, null, 2);
+                    return true;
+                } catch { return false; }
+            }}/>
             <Textarea aria-label={labels.computed} bind:value={computedDraft} />
             <Button disabled={writing} onclick={() => void write(() => client.replaceComputed({ collectionId, revision: schema!.collection.revision, definitions: JSON.parse(computedDraft) as ComputedSpec[] }))}>{labels.apply}</Button>
             <h3>{labels.views}</h3>
@@ -228,7 +245,7 @@
                                 <FieldEditor {field} value={inlineValue} {locale} {resources} onchange={v => inlineValue = v} onvalidity={v => inlineValid = v} />
                                 <Button size="xs" disabled={writing || !inlineValid} onclick={() => void write(async () => { await client.mutateCollections([{ collectionId, schemaRevision: schema!.collection.revision, operations: [{ kind: "update", id: record.id, revision: record.revision, values: { [field.id]: inlineValue } }] }]); inline = undefined; })}>{labels.apply}</Button><Button variant="ghost" size="xs" onclick={() => inline = undefined}>{labels.cancel}</Button>
                             {:else}
-                                <button class="cell" disabled={writing || schema!.collection.archived} onclick={() => { inline = record.id + ":" + field.id; inlineValue = record.values[field.id] ?? null; }}><FieldValue {field} value={record.values[field.id]} {locale} {resources} /></button>
+                                <button class="cell" disabled={writing || dirty || schema!.collection.archived} onclick={() => { inline = record.id + ":" + field.id; inlineValue = record.values[field.id] ?? null; }}><FieldValue {field} value={record.values[field.id]} {locale} {resources} /></button>
                             {/if}
                         {/snippet}
                     </DataTable>
