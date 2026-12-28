@@ -72,6 +72,8 @@ export type PluginBridge = OwnedTransport & {
     dataStore: DataStoreClient;
     onLocale: (listener: (locale: Locale) => void) => () => void;
     markReady: () => void;
+    /** Opt in only when the view can be recreated without losing local state. Revoke before starting edits or saves. */
+    setEvictionAllowed: (allowed: boolean) => void;
     /** Host surface visibility; does not suspend durable operations. */
     onVisibilityChange: (listener: (visible: boolean) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
@@ -250,6 +252,10 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },
                     markReady: () => surfaceMessage("milo.surface.ready"),
+                    setEvictionAllowed: (allowed) => {
+                        if (event.data.surface.kind === "view")
+                            surfaceMessage("milo.surface.eviction", { allowed: allowed === true });
+                    },
                     onAppearance,
                     onVisibilityChange(listener) {
                         if (closed) return () => {};
