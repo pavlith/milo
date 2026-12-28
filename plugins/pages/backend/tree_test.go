@@ -17,7 +17,7 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	// Construct an actual v1 release profile, then exercise migrations through the current schema.
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
 	must(t, err)
-	old := &Store{DB: db}
+	old := &Store{NativeRepository: testRepository{db}}
 	original := strings.Repeat("a", 32)
 	// Use the original write primitives rather than current Store.Save, which
 	// now expects the v5 record-page mapping to exist.
@@ -31,12 +31,12 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	}))
 	must(t, old.Close())
 
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer func() { _ = s.Close() }()
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 12 {
+	if version != 14 {
 		t.Fatalf("schema version: %d", version)
 	}
 	root, err := s.ListTree(ctx, TreeListRequest{})
@@ -91,7 +91,7 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	must(t, s.TrashEntry(ctx, TrashRequest{Ref: Ref{ID: folder, Revision: 3}, Kind: "folder"}))
 	must(t, s.PurgeTrash(ctx, Ref{ID: folder, Revision: 4}))
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	root, err = s.ListTree(ctx, TreeListRequest{})
 	must(t, err)
@@ -102,7 +102,7 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 
 func TestPageTreePaginationAndDepth(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	for i := 1; i <= pageSize+2; i++ {

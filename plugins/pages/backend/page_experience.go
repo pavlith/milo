@@ -132,7 +132,7 @@ func (s *Store) SetPageOptions(ctx context.Context, req SetPageOptionsRequest) e
 			return local.Invalid()
 		}
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if req.Revision == 0 {
 			return local.Changed(tx.ExecContext(ctx, `INSERT INTO page_options(id,icon,cover,favorite,wide,small,locked)
  SELECT id,?,?,?,?,?,? FROM documents WHERE id=? AND deleted=0 ON CONFLICT(id) DO NOTHING`, req.Icon, req.Cover, req.Favorite, req.Wide, req.Small, req.Locked, req.ID))
@@ -198,7 +198,7 @@ func (s *Store) DuplicatePage(ctx context.Context, req DuplicatePageRequest) err
 	if !local.ValidID(req.ID) || !local.ValidID(req.NewID) || req.ID == req.NewID || req.Revision < 1 || !validTreeTitle(title) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := checkSidebarID(ctx, tx, req.NewID); err != nil {
 			return err
 		}

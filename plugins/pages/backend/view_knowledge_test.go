@@ -11,7 +11,7 @@ import (
 
 func TestViewKnowledgeLifecycle(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	ref := func(kind, digit string) protocol.ResourceRef {

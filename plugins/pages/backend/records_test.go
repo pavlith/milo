@@ -11,7 +11,7 @@ import (
 func TestRecordLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	id, row, property, reference, block, doc := strings.Repeat("a",32), strings.Repeat("b",32), strings.Repeat("c",32), strings.Repeat("d",32), strings.Repeat("e",32), strings.Repeat("f",32)
 	must(t, s.Save(ctx, SaveRequest{Ref:Ref{ID:doc}, Title:"Document", Content:json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"`+block+`"}}]}}`)}))
@@ -62,7 +62,7 @@ func TestRecordLifecycle(t *testing.T) {
 	must(t,err)
 	if len(page.Items)!=1 || page.Items[0].ID!=row { t.Fatalf("list: %+v",page) }
 	must(t,s.Close())
-	s,err=Open(ctx,dir)
+	s,err=openTest(t,ctx,dir)
 	must(t,err)
 	defer s.Close()
 	check(5,2,1)
@@ -97,7 +97,7 @@ func TestRecordLifecycle(t *testing.T) {
 }
 
 func TestRecordMutationCanPreserveBinding(t *testing.T){
- ctx:=t.Context();s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+ ctx:=t.Context();s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
  c,r,d,b:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
  must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:d},Title:"External page",Content:json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"`+b+`"}}]}}`)}))
  must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:c},Title:"Collection"}))

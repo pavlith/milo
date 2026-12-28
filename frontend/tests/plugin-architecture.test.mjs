@@ -20,6 +20,7 @@ const domainIDs = new Set([...manifests.values()].flatMap(manifest => [
     ...(manifest.capabilities?.provides ?? []).map(capability => capability.id).filter(id => !platformCapabilities.has(id)),
 ]));
 const bundledUI = "frontend/src/composition/android-plugins.ts";
+const linkedGo = new Set(["desktop/linked/pages.go"]);
 const bundledGo = new Set(["mobile/bundled/bundled.go", "mobile/bundled/mail.go"]);
 // These end-to-end Go fixtures instantiate real plugins; production runtime stays provider-neutral.
 const integrationFixtures = new Set([
@@ -27,7 +28,7 @@ const integrationFixtures = new Set([
     "services/plugins/contact_mail_test.go",
     "services/plugins/drive_export_test.go",
     "services/plugins/i18n_test.go",
-    "services/plugins/pages_data_test.go",
+    "desktop/linked/pages_test.go",
 ]);
 
 function* sources(directory) {
@@ -44,7 +45,7 @@ test("universal runtime sources contain neither first-party identifiers nor doma
     const universal = ["core", "services", "desktop", "frontend/src", "mobile", "pkgs", "sdk"];
     for (const path of universal.flatMap(directory => [...sources(directory)])) {
         const source = readFileSync(resolve(root, path), "utf8");
-        if (path === bundledUI || bundledGo.has(path) || integrationFixtures.has(path)) continue;
+        if (path === bundledUI || bundledGo.has(path) || linkedGo.has(path) || integrationFixtures.has(path)) continue;
         if (path.endsWith(".go") || path.endsWith("/go.mod")) {
             for (const match of source.matchAll(/github\.com\/pavlith\/milo\/(?:plugins\/|examples\/|mobile\/bundled\b)\S*/g)) {
                 violations.push(path + " imports " + match[0]);

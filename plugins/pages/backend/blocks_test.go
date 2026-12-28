@@ -28,7 +28,7 @@ func lookupBlock(t *testing.T, s *Store, id string) protocol.ResourceLookup {
 func TestBlockAllocationAndIdentityLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	a, b := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	raw := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"private block text"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}`)
@@ -68,7 +68,7 @@ func TestBlockAllocationAndIdentityLifecycle(t *testing.T) {
 		t.Fatal("stale delete")
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	if got := lookupBlock(t, s, first); got.Status != "found" || got.Resource.Revision != "3" {
@@ -93,7 +93,7 @@ func TestPreReleaseDocumentProfileIsRejected(t *testing.T) {
 	_, err = db.ExecContext(ctx, "INSERT INTO documents(id,title,title_key,content,revision,created,updated) VALUES(?,?,?,?,7,1,2); PRAGMA application_id=0", id, "Old", "old", body)
 	must(t, err)
 	must(t, db.Close())
-	if store, err := Open(ctx, dir); err == nil {
+	if store, err := openTest(t,ctx,dir); err == nil {
 		store.Close()
 		t.Fatal("pre-release profile accepted")
 	}
@@ -111,7 +111,7 @@ func TestPreReleaseDocumentProfileIsRejected(t *testing.T) {
 func TestEmbeddedBlockReopenPreservesBindingsAndTombstones(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	doc, block, tombstone, collection, record := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)
 	body := `{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"` + block + `"}},{"type":"collectionEmbed","attrs":{"collectionId":"` + collection + `"}}]}}`
@@ -124,7 +124,7 @@ func TestEmbeddedBlockReopenPreservesBindingsAndTombstones(t *testing.T) {
 	_, err = db.ExecContext(ctx, "INSERT INTO collection_records(id,collection_id,title,title_key,block_id,revision,created,updated) VALUES(?,?,?,?,?,4,1,2)", record, collection, "Milo", "milo", block)
 	must(t, err)
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	stored, err := s.Get(ctx, doc)

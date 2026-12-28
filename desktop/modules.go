@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/desktop/linked"
 	"github.com/pavlith/milo/services/agent"
 	"github.com/pavlith/milo/services/audio"
 	"github.com/pavlith/milo/services/data/blob"
@@ -42,6 +43,12 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	pluginServices := builtin.PluginServices()
 	pluginServices.Knowledge = h.knowledge
+	if builtin.Data != nil {
+		pluginServices.Linked, err = linked.Register(builtin.Data)
+		if err != nil {
+			return nil, err
+		}
+	}
 	pluginHost := plugins.New(paths.Data, pluginServices,
 		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
 	if h.developmentPluginPackages != "" {

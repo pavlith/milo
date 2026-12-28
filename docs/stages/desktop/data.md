@@ -387,11 +387,10 @@ a managed Data archive. The trusted Workbench invokes native file dialogs
 and plugins have no snapshot access. Restore requires a new directory.
 Snapshot verification covers schema versions, integrity and foreign keys.
 
-Pages collection storage remains in documents.sqlite. Its embedded block,
-record body, template and relation transactions still depend on that store.
-No legacy tables were removed. Domain providers remain read/search only.
-The full Pages migration, cross-collection packages and large-profile
-performance acceptance remain open.
+The Pages bridge originally published a second copy of collections from
+documents.sqlite. [DS04](../plugins/pages.md#ds04--pages-storage) replaces
+that bridge with a Data-managed native repository. Cross-collection
+packages and large-profile performance acceptance remain open.
 
 ## DS02 — Centralized Core Data Architecture
 
@@ -458,8 +457,8 @@ operations and emits the existing Data invalidation on commit.
 The host validates the declaration at install and registers it before
 activation. Go and TypeScript resolve active namespaces through
 `schema.resolve`. The new `data.store.schema` grant controls registration
-and runtime schema operations. Pages declares the grant for its existing
-bridge. Its database and current synchronization code remain in place.
+and runtime schema operations. Pages used the grant for its former bridge
+until DS04 replaced the bridge with a native repository.
 [Plugin Data schemas](../../PLUGINS.md#plugin-data-schemas)
 
 Linux verification passed with `task linux:verify` including the SDKs,
@@ -467,6 +466,7 @@ Workbench, desktop integration, all six plugin packages and binding drift.
 Targeted race tests passed for registration, activation, permission checks
 and Pages restart.
 
-DS04 covers the Pages storage migration only. DS05 covers the Drive storage
-migration only, including large files. All other plugin storage migrations
+DS04 covers the Pages storage migration only. The Data backup now includes
+`pages/pages.sqlite`. DS05 covers the Drive storage migration only,
+including large files. All other plugin storage migrations
 are on hold. Those plugins continue to use their existing stores.

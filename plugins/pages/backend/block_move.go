@@ -62,7 +62,7 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 		source.ID == destination.ID || source.Revision < 1 || destination.Revision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		from, err := moveBody(ctx, tx, source)
 		if err != nil {
 			return err

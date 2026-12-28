@@ -115,6 +115,9 @@ func validateManifest(m protocol.Manifest, platform string) error {
 	}
 
 	backend := m.Entrypoints.Backend[platform]
+	if m.Entrypoints.Host != "" && (!identifier.MatchString(m.Entrypoints.Host) || len(m.Entrypoints.Host) > 90 || len(m.Entrypoints.Backend) != 0 || m.Entrypoints.Frontend == "") {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "invalid host plugin entrypoint"}
+	}
 	frontend := m.Entrypoints.Frontend
 	for target, name := range m.Entrypoints.Backend {
 		if (target != "linux-amd64" && target != "linux-arm64") || !packagePath(name) {
@@ -131,7 +134,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 		return errors.New("plugin needs an entrypoint")
 	}
 
-	return validateContributions(m, backend != "", frontend != "")
+	return validateContributions(m, backend != "" || m.Entrypoints.Host != "", frontend != "")
 }
 
 func validContributionIcon(icon string) bool {

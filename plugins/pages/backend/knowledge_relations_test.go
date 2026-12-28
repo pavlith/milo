@@ -34,7 +34,7 @@ func readDocumentRelations(t *testing.T, s *Store, ref protocol.ResourceRef) pro
 func TestDocumentRelationsLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer func() { _ = s.Close() }()
 	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
@@ -76,7 +76,7 @@ func TestDocumentRelationsLifecycle(t *testing.T) {
 		t.Fatal("removed block returned a snapshot")
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	check(first)
 	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: doc.ID, Revision: 2}, Title: "Project", Content: raw}))
@@ -90,7 +90,7 @@ func TestDocumentRelationsLifecycle(t *testing.T) {
 }
 
 func TestDocumentRelationsRejectOversizedSnapshot(t *testing.T) {
-	s, err := Open(t.Context(), t.TempDir())
+	s, err := openTest(t,t.Context(),t.TempDir())
 	must(t, err)
 	defer s.Close()
 	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
@@ -122,7 +122,7 @@ func TestLegacyRelationsIgnoreArbitraryExtensionAttributes(t *testing.T) {
 
 func TestDocumentRelationPagesPinnedToRevision(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
@@ -162,7 +162,7 @@ func TestDocumentRelationPagesPinnedToRevision(t *testing.T) {
 }
 
 func TestCollectionEmbedGraphIdentity(t *testing.T) {
-	s,err:=Open(t.Context(),t.TempDir())
+	s,err:=openTest(t,t.Context(),t.TempDir())
 	must(t,err)
 	defer s.Close()
 	doc:=protocol.ResourceRef{Owner:ID,Type:"document",ID:strings.Repeat("a",32)}

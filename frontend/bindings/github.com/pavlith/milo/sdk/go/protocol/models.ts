@@ -103,6 +103,7 @@ export interface Entry {
 }
 
 export interface EntryPoints {
+    "host"?: string;
     "backend"?: { [_ in string]?: string } | null;
     "frontend"?: string;
 }

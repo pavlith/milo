@@ -492,3 +492,44 @@ including the host routing regressions and 48 Pages/editor frontend tests.
 Workbench and Pages production frontend builds and documentation validation
 also passed. Svelte diagnostics report zero errors and warnings. Manual Linux dialog,
 saved-view navigation and accessibility acceptance remain pending.
+
+
+## DS04 — Pages storage
+
+Desktop registers the Pages schema with Data before startup. The linked Go
+backend receives a private repository through the SDK. It retains the
+existing action, query, search and Knowledge contracts. The isolated UI
+remains installable through the plugin manager. Its `pages.v1` host
+entrypoint requires the matching Desktop build.
+
+Data owns `pages/pages.sqlite` and includes it in managed backups. Documents,
+blocks, tree state, drafts, recovery, trash, templates, collection properties,
+records, cells, views, links and index changes share its transaction boundary.
+The Pages backend owns the schema and validation. The former publishing
+worker, mirrored reads and pending queue are gone.
+
+On first startup Data takes a WAL-aware snapshot of the previous
+`plugins/data/pavlith.document/documents.sqlite`, checks its identity,
+integrity, foreign keys and table counts, then publishes the imported copy.
+The source stays in place. Data backs up the imported database and the
+dynamic catalog before migration. Only collections identified by the old
+binding and title field are eligible for retirement. Acknowledged rows must
+match their native values. Pending edits use the Pages source, with the
+previously published data preserved in the catalog backup. A mismatch in
+acknowledged data stops startup and preserves both copies.
+
+The catalog and native store commit separately. If startup stops between
+commits, a retry skips retired bindings and completes the native upgrade.
+The resulting version 14 schema has no mirror tables or publishing triggers.
+The managed database is authoritative on subsequent launches. Existing
+executable Pages packages require reinstalling the new package. Other
+plugins retain their own storage and packaging.
+
+Verification covered Linux host and SDK checks, the Desktop build, Pages
+backend and frontend tests, and activation with the real Pages manifest.
+Migration tests covered acknowledged and pending rows, conflicting mirrors,
+restart and managed backup restoration. Targeted host race tests passed.
+The first Linux packaging run failed on the missing executable asset name.
+After correcting asset discovery, Pages packaging, package verification
+and binding drift checks passed separately. Interactive profile acceptance
+remains open.

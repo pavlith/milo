@@ -209,7 +209,7 @@ func (s *Store) SaveProperty(ctx context.Context, req PropertySaveRequest) error
 		return local.Invalid()
 	}
 	key := strings.ToLower(name)
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -242,7 +242,7 @@ func (s *Store) DeleteProperty(ctx context.Context, req PropertyDeleteRequest) e
 	if !validCollectionRevision(req.Ref) || !local.ValidID(req.PropertyID) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -261,7 +261,7 @@ func (s *Store) DeleteCollection(ctx context.Context, ref Ref) error {
 	if !validCollectionRevision(ref) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := local.Changed(tx.ExecContext(ctx, `UPDATE collections SET deleted=1,title='',title_key='',revision=revision+1,updated=?
  WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision)); err != nil {
 			return err

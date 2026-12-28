@@ -111,7 +111,7 @@ func (s *Store) MoveFavorite(ctx context.Context, req FavoriteMoveRequest) error
 	if !local.ValidID(req.ID) || req.Revision < 1 || req.BeforeID != "" && req.AfterID != "" {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		var revision int
 		if err := tx.QueryRowContext(ctx, "SELECT revision FROM page_options WHERE id=? AND favorite=1 AND EXISTS(SELECT 1 FROM documents WHERE id=? AND deleted=0)", req.ID, req.ID).Scan(&revision); err != nil {
 			return err
@@ -265,7 +265,7 @@ func (s *Store) TrashEntry(ctx context.Context, req TrashRequest) error {
 	if !local.ValidID(req.ID) || req.Revision < 1 || (req.Kind != "page" && req.Kind != "folder") {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		var parent, title string
 		var position, revision int
 		if err := tx.QueryRowContext(ctx, `SELECT coalesce(t.parent,''),CASE WHEN t.kind='page' THEN d.title ELSE t.title END,t.position,CASE WHEN t.kind='page' THEN d.revision ELSE t.revision END FROM page_tree t LEFT JOIN documents d ON d.id=t.id WHERE t.id=? AND t.kind=? AND NOT EXISTS(SELECT 1 FROM record_pages WHERE document_id=t.id)`, req.ID, req.Kind).Scan(&parent, &title, &position, &revision); err != nil {
@@ -352,7 +352,7 @@ func (s *Store) RestoreTrash(ctx context.Context, ref Ref) error {
 	if !local.ValidID(ref.ID) || ref.Revision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		var kind, title, parent, children string
 		var position int
 		if err := tx.QueryRowContext(ctx, "SELECT kind,title,coalesce(parent,''),position,children FROM sidebar_trash WHERE id=? AND revision=?", ref.ID, ref.Revision).Scan(&kind, &title, &parent, &position, &children); err != nil {
@@ -435,7 +435,7 @@ func (s *Store) PurgeTrash(ctx context.Context, ref Ref) error {
 	if !local.ValidID(ref.ID) || ref.Revision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := local.Changed(tx.ExecContext(ctx, "DELETE FROM sidebar_trash WHERE id=? AND revision=?", ref.ID, ref.Revision)); err != nil {
 			return err
 		}

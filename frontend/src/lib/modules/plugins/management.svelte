@@ -172,6 +172,7 @@
                                     <dl class="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
                                         <dt>{$t("plugins.entrypoints")}</dt>
                                         <dd class="wrap-anywhere">
+                                            {#if item.manifest.entrypoints.host}<p>{item.manifest.entrypoints.host}</p>{/if}
                                             {#if item.manifest.entrypoints.frontend}<p>{item.manifest.entrypoints.frontend}</p>{/if}
                                             {#each Object.entries(item.manifest.entrypoints.backend ?? {}) as [platform, path] (platform)}
                                                 <p>{platform} · {path}</p>

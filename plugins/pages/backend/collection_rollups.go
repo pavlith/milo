@@ -104,7 +104,7 @@ func (s *Store) SaveRollup(ctx context.Context, req RollupSaveRequest) error {
 		!local.ValidID(item.RelationID) || item.Name == "" || !local.TextOK(item.Name, 120) || strings.ContainsFunc(item.Name, unicode.IsControl) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -145,7 +145,7 @@ func (s *Store) DeleteRollup(ctx context.Context, req RollupDeleteRequest) error
 	if !validCollectionRevision(req.Ref) || !local.ValidID(req.RollupID) || req.RollupRevision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}

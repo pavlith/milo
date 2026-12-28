@@ -10,7 +10,7 @@ import (
 
 func TestDuplicateRecordCopiesCommittedContentAndLinks(t *testing.T){
 	ctx:=t.Context()
-	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
 	collection,record,body,block,target,relation,property,copyID,copyBody,external:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32),strings.Repeat("e",32),strings.Repeat("f",32),strings.Repeat("1",32),strings.Repeat("2",32),strings.Repeat("3",32),strings.Repeat("4",32)
 	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Projects"}))
 	must(t,s.SaveProperty(ctx,PropertySaveRequest{Ref:Ref{ID:collection,Revision:1},PropertyID:property,Name:"Reference",Kind:"reference",Create:true}))
@@ -73,7 +73,7 @@ func TestDuplicateRecordCopiesCommittedContentAndLinks(t *testing.T){
 
 func TestDuplicateLazyRecordAndBodyCAS(t *testing.T){
 	ctx:=t.Context()
-	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
 	collection,record,copyID,copyBody,body:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32),strings.Repeat("e",32)
 	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
 	must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:collection,Revision:1},RecordID:record,Title:"Source"}))

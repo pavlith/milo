@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	_ "modernc.org/sqlite"
@@ -23,15 +25,21 @@ var identifier = regexp.MustCompile("^[a-z][a-z0-9_]*$")
 
 func ValidNamespace(name string) bool { return identifier.MatchString(name) }
 
+func validOwner(owner string) bool {
+	if len(owner) > 90 {
+		return false
+	}
+	for _, part := range strings.Split(owner, ".") {
+		if !ValidNamespace(part) {
+			return false
+		}
+	}
+	return true
+}
+
 func reserved(name string) bool { return name == "data" || name == "audio" || name == "backups" }
 
-type Schema struct {
-	Owner, Namespace string
-	Tables           []string
-	Baseline         string
-	Initial          []string
-	Migrations       []string
-}
+type Schema dataapi.NativeSchema
 
 type Registry struct {
 	mu      sync.RWMutex
@@ -51,7 +59,7 @@ type Repository struct {
 func (r *Registry) Register(s Schema) (*Repository, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.started || !ValidNamespace(s.Owner) || !ValidNamespace(s.Namespace) || reserved(s.Namespace) ||
+	if r.started || !validOwner(s.Owner) || !ValidNamespace(s.Namespace) || reserved(s.Namespace) ||
 		s.Baseline == "" || len(s.Tables) == 0 || r.entries[s.Namespace] != nil {
 		return nil, fmt.Errorf("invalid or duplicate native schema %q", s.Namespace)
 	}
@@ -113,6 +121,11 @@ func (r *Registry) close() error {
 }
 
 func (repo *Repository) open(ctx context.Context, root string) error {
+	if repo.schema.LegacyFile != "" {
+		if err := importLegacy(ctx, root, repo.schema); err != nil {
+			return err
+		}
+	}
 	db, err := Open(ctx, root, repo.schema)
 	if err == nil {
 		repo.db = db
@@ -160,23 +173,20 @@ type querier interface {
 
 func Open(ctx context.Context, root string, s Schema) (*sql.DB, error) {
 	name := s.Namespace
-	if !ValidNamespace(s.Owner) || !ValidNamespace(name) || !filepath.IsAbs(root) {
+	if !validOwner(s.Owner) || !ValidNamespace(name) || !filepath.IsAbs(root) {
 		return nil, ErrUnavailable
 	}
 	before := func(db *sql.DB, version int) error {
 		if err := Check(ctx, db); err != nil {
 			return err
 		}
-		dir := filepath.Join(root, "backups")
-		if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := BackupVersion(ctx, db, root, name, version); err != nil {
 			return err
 		}
-		info, err := os.Lstat(dir)
-		if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-			return ErrUnavailable
+		if s.BeforeUpgrade == nil {
+			return nil
 		}
-		path := filepath.Join(dir, fmt.Sprintf("%s-v%d-%s.sqlite", name, version, uuid.NewString()))
-		return Copy(ctx, db, path)
+		return local.Transaction(ctx, db, func(tx *sql.Tx) error { return s.BeforeUpgrade(ctx, tx, version) })
 	}
 	return local.OpenSQLiteChecked(ctx, filepath.Join(root, name), name+".sqlite", s.Baseline, s.steps(), before, func(tx *sql.Tx) error { return s.validate(ctx, tx) })
 }
@@ -223,6 +233,29 @@ func (repo *Repository) Mutate(ctx context.Context, changes []Change, run func(*
 	return err
 }
 
+func (repo *Repository) Transaction(ctx context.Context, run func(*sql.Tx) error) error {
+	return repo.Mutate(ctx, nil, run)
+}
+
+func (repo *Repository) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	repo.registry.mu.RLock()
+	defer repo.registry.mu.RUnlock()
+	if repo.db == nil || opts == nil || !opts.ReadOnly {
+		return nil, ErrUnavailable
+	}
+	return repo.db.BeginTx(ctx, opts)
+}
+
+func (repo *Repository) ExecContext(ctx context.Context, q string, args ...any) (sql.Result, error) {
+	var result sql.Result
+	err := repo.Transaction(ctx, func(tx *sql.Tx) error {
+		var err error
+		result, err = tx.ExecContext(ctx, q, args...)
+		return err
+	})
+	return result, err
+}
+
 func (repo *Repository) Write(ctx context.Context, change Change, q string, args ...any) (sql.Result, error) {
 	var result sql.Result
 	err := repo.Mutate(ctx, []Change{change}, func(tx *sql.Tx) error {
@@ -242,7 +275,7 @@ func (repo *Repository) QueryContext(ctx context.Context, q string, args ...any)
 	return repo.db.QueryContext(ctx, q, args...)
 }
 
-type Row interface{ Scan(...any) error }
+type Row = dataapi.Row
 type failedRow struct{ error }
 
 func (r failedRow) Scan(...any) error { return r.error }
@@ -269,4 +302,17 @@ func (r *Registry) Snapshot(run func(string, *sql.DB) error) error {
 		}
 	}
 	return nil
+}
+
+func BackupVersion(ctx context.Context, db *sql.DB, root, name string, version int) error {
+	dir := filepath.Join(root, "backups")
+	if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return ErrUnavailable
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%s-v%d-%s.sqlite", name, version, uuid.NewString()))
+	return Copy(ctx, db, path)
 }

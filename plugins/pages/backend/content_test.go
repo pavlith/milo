@@ -69,14 +69,14 @@ func TestCollectionEmbedContent(t *testing.T) {
 func TestCollectionEmbedPersistsWithoutCopyingRecords(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	docID, collectionID, viewID := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	// A missing target must remain recoverable, not destroy a document.
 	raw := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"collectionEmbed","attrs":{"collectionId":"` + collectionID + `","viewId":"` + viewID + `"}}]}}`)
 	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: docID}, Title: "Project", Content: raw}))
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	stored, err := s.Get(ctx, docID)

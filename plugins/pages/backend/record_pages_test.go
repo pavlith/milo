@@ -11,7 +11,7 @@ import (
 func TestRecordPageLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	collection, record, document, other := strings.Repeat("a",32), strings.Repeat("b",32), strings.Repeat("c",32), strings.Repeat("d",32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
@@ -43,7 +43,7 @@ func TestRecordPageLifecycle(t *testing.T) {
 	if got.Title!="Renamed from row"||got.Revision!=3 { t.Fatalf("page: %+v",got) }
 	if s.Delete(ctx,Ref{ID:document,Revision:3})==nil { t.Fatal("independent deletion accepted") }
 	must(t,s.Close())
-	s,err=Open(ctx,dir);must(t,err);defer s.Close()
+	s,err=openTest(t,ctx,dir);must(t,err);defer s.Close()
 	must(t,s.DeleteRecord(ctx,RecordDeleteRequest{Ref:Ref{ID:collection,Revision:5},RecordID:record,RecordRevision:3}))
 	got,err=s.RecordPageDocument(ctx,documentID{ID:record});must(t,err)
 	if got!=nil { t.Fatal("deleted record retains live body") }
@@ -56,7 +56,7 @@ func TestRecordPageLifecycle(t *testing.T) {
 
 func TestDeleteCollectionRetiresRecordPage(t *testing.T) {
 	ctx := t.Context()
-	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
 	collection,record,document:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32)
 	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
 	must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:collection,Revision:1},RecordID:record,Title:"Record"}))
@@ -69,7 +69,7 @@ func TestDeleteCollectionRetiresRecordPage(t *testing.T) {
 
 func TestRecordPagePropertyEditsKeepBodyRevision(t *testing.T) {
 	ctx := t.Context()
-	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
 	collection,record,document,property:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
 	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
 	must(t,s.SaveProperty(ctx,PropertySaveRequest{Ref:Ref{ID:collection,Revision:1},PropertyID:property,Name:"Score",Kind:"number",Create:true}))
@@ -92,7 +92,7 @@ func TestRecordPagePropertyEditsKeepBodyRevision(t *testing.T) {
 
 func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
 	ctx:=t.Context()
-	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
 	collection,first,second,third,body:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32),strings.Repeat("e",32)
 	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Projects"}))
 	for i,id:=range []string{first,second,third}{
@@ -119,7 +119,7 @@ func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
 }
 
 func TestConcurrentRecordPageMaterialization(t *testing.T){
- ctx:=t.Context();s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+ ctx:=t.Context();s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
  c,r:=strings.Repeat("a",32),strings.Repeat("b",32)
  must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:c},Title:"Collection"}))
  must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:c,Revision:1},RecordID:r,Title:"Record"}))
@@ -133,7 +133,7 @@ func TestConcurrentRecordPageMaterialization(t *testing.T){
 
 func TestConcurrentRecordAndBodyTitleEdits(t *testing.T) {
 	ctx := t.Context()
-	store, err := Open(ctx, t.TempDir())
+	store, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer store.Close()
 	collection, record, document := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)

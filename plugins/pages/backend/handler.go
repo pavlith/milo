@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	milo "github.com/pavlith/milo/sdk/go"
+	"github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
@@ -13,17 +14,8 @@ type documentID struct {
 	ID string `json:"id"`
 }
 
-func Handler() milo.Handler {
-	return local.Handler(ID, Open, local.Operations[*Store]{
-		Connect: func(s *Store, client *milo.Client) { s.connectData(client.DataStore()) },
-		AfterAction: func(s *Store) {
-			if s.bridge != nil {
-				select {
-				case s.bridge.wake <- struct{}{}:
-				default:
-				}
-			}
-		},
+func Handler(repo data.NativeRepository) milo.Handler {
+	return local.Handler(ID, func(ctx context.Context, _ string) (*Store, error) { return Open(ctx, repo) }, local.Operations[*Store]{
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			"knowledge-resolve":           (*Store).ResolveKnowledge,
 			"knowledge-search-content":    (*Store).KnowledgeSearchContent,

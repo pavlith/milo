@@ -6,7 +6,7 @@ import { maxFrontendBytes, readPackageManifest } from "./manifest.mjs";
 const root = resolve(import.meta.dirname, "../..");
 const output = resolve("dist/package");
 const manifest = await readPackageManifest(".");
-const binary = join("dist/backend/linux-amd64", manifest.asset);
+const binary = manifest.binary && join("dist/backend/linux-amd64", manifest.asset);
 const editorSource = process.argv.includes("--editor-source");
 const editorFiles = ["licenses/EPL-2.0.txt", "licenses/MIT.txt", "NOTICE.md", "package.json", "src/document.ts", "src/adapter.ts", "src/blocks.ts", "src/index.ts", "src/schema.ts",
     "src/extensions.ts", "src/slash-commands.ts", "src/block-actions.ts", "src/block-clipboard.ts", "src/collection-node-view.ts",
@@ -14,18 +14,20 @@ const editorFiles = ["licenses/EPL-2.0.txt", "licenses/MIT.txt", "NOTICE.md", "p
 const editorSourcePath = file => join("licenses/editor/source", file);
 
 async function verify(directory) {
-    for (const file of ["manifest.json", manifest.binary, manifest.html, ...manifest.locales, "LICENSE",
-        "licenses/frontend.md", "licenses/tailwindcss.txt", "licenses/go/LICENSE",
+    for (const file of ["manifest.json", ...(binary ? [manifest.binary, "licenses/go/LICENSE"] : []), manifest.html, ...manifest.locales, "LICENSE",
+        "licenses/frontend.md", "licenses/tailwindcss.txt",
         ...(editorSource ? editorFiles.map(editorSourcePath) : [])]) {
         const info = await lstat(join(directory, file));
         if (!info.isFile() || !info.size) throw new Error("Missing, empty or non-regular plugin package file: " + file);
         if (file === manifest.binary && (info.mode & 0o111) === 0) throw new Error("Plugin backend is not executable");
         if (file === manifest.html && info.size > maxFrontendBytes) throw new Error(`Plugin HTML exceeds the host limit of ${maxFrontendBytes / (1024 * 1024)} MiB`);
     }
-    const build = execFileSync("go", ["version", "-m", join(directory, manifest.binary)], { encoding: "utf8" });
-    const settings = new Set(build.split("\n").filter(line => line.startsWith("\tbuild\t")).map(line => line.slice(7)));
-    if (!settings.has("GOOS=linux") || !settings.has("GOARCH=amd64"))
-        throw new Error("Plugin backend must target Linux amd64");
+    if (binary) {
+        const build = execFileSync("go", ["version", "-m", join(directory, manifest.binary)], { encoding: "utf8" });
+        const settings = new Set(build.split("\n").filter(line => line.startsWith("\tbuild\t")).map(line => line.slice(7)));
+        if (!settings.has("GOOS=linux") || !settings.has("GOARCH=amd64"))
+            throw new Error("Plugin backend must target Linux amd64");
+    }
 
     let count = 0;
     let size = 0;
@@ -57,15 +59,17 @@ async function assemble() {
         await Promise.all([
             copy("manifest.json", "manifest.json"),
             ...manifest.locales.map(locale => copy(locale, locale)),
-            copy(binary, manifest.binary),
+            ...(binary ? [copy(binary, manifest.binary)] : []),
             copy("frontend/dist/index.html", manifest.html),
             copy("frontend/dist/frontend-licenses.md", "licenses/frontend.md"),
             copy("frontend/node_modules/tailwindcss/LICENSE", "licenses/tailwindcss.txt"),
             copy(join(root, "LICENSE"), "LICENSE"),
             ...(editorSource ? editorFiles.map(file => copy(join(root, "pkgs/editor", file), editorSourcePath(file))) : []),
         ]);
-        await chmod(join(next, manifest.binary), 0o755);
-        execFileSync("bash", [join(root, "build/go-licenses.sh"), binary, join(next, "licenses/go")], { stdio: "inherit" });
+        if (binary) {
+            await chmod(join(next, manifest.binary), 0o755);
+            execFileSync("bash", [join(root, "build/go-licenses.sh"), binary, join(next, "licenses/go")], { stdio: "inherit" });
+        }
         await verify(next);
 
         const previous = join(staging, "previous");

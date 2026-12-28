@@ -11,7 +11,7 @@ import (
 
 func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	ctx := t.Context()
-	store, err := Open(ctx, t.TempDir())
+	store, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer store.Close()
 

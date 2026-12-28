@@ -47,7 +47,7 @@ func (s *Store) saveRecovery(ctx context.Context, header BeginWrite, body json.R
 	if err := ValidateContent(body); err != nil {
 		return err
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if local.ValidID(header.ID) {
 			var deleted bool
 			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM documents WHERE id=? AND deleted=1)", header.ID).Scan(&deleted); err != nil {

@@ -132,7 +132,7 @@ func (s *Store) CreateTreeEntry(ctx context.Context, req TreeCreateRequest) erro
 		if err != nil {
 			return err
 		}
-		return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		return s.Transaction(ctx, func(tx *sql.Tx) error {
 			if err := checkSidebarID(ctx, tx, req.ID); err != nil {
 				return err
 			}
@@ -148,7 +148,7 @@ func (s *Store) CreateTreeEntry(ctx context.Context, req TreeCreateRequest) erro
 			return local.Changed(tx.ExecContext(ctx, "UPDATE page_tree SET parent=?,position=coalesce((SELECT max(position)+1 FROM page_tree WHERE parent IS ? AND id<>?),1) WHERE id=?", treeParent(req.Parent), treeParent(req.Parent), req.ID, req.ID))
 		})
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := checkTreeParent(ctx, tx, req.ID, req.Parent, false); err != nil {
 			return err
 		}
@@ -170,7 +170,7 @@ func (s *Store) MoveTreeEntry(ctx context.Context, req TreeMoveRequest) error {
 	if !local.ValidID(req.ID) || req.Revision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := checkTreeParent(ctx, tx, req.ID, req.Parent, true); err != nil {
 			return err
 		}

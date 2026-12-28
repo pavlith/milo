@@ -9,13 +9,13 @@ import (
 func TestSavedViewLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	id, property, viewID, other := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32)
 	_, err = db.ExecContext(ctx, "INSERT INTO collections(id,title,title_key,revision,created,updated) VALUES(?,?,?,1,1,1)", id, "Projects", "projects")
 	must(t, err)
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	ref := Ref{ID: id, Revision: 1}
 	must(t, s.SaveProperty(ctx, PropertySaveRequest{Ref: ref, PropertyID: property, Name: "Done", Kind: "checkbox", Create: true}))
@@ -56,7 +56,7 @@ func TestSavedViewLifecycle(t *testing.T) {
 		t.Fatal("foreign view leaked")
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	items, err := s.ListViews(ctx, ref)

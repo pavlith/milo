@@ -101,13 +101,15 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 		return err
 	}
 
+	s.db, s.ctx = db, ctx
 	if err := s.registry.Start(ctx, s.dir); err != nil {
+		s.db, s.ctx = nil, nil
 		return errors.Join(err, db.Close())
 	}
 	if err := s.blobs.Start(s.dir); err != nil {
+		s.db, s.ctx = nil, nil
 		return errors.Join(err, s.registry.Stop(), db.Close())
 	}
-	s.db, s.ctx = db, ctx
 	return nil
 }
 

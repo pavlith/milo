@@ -11,7 +11,7 @@ import (
 func TestDocumentIndexChangesCoalesceAndPersist(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	id := strings.Repeat("a",32)
 	read := func(req protocol.IndexChangesRequest) protocol.IndexChangesPage {
@@ -39,7 +39,7 @@ func TestDocumentIndexChangesCoalesceAndPersist(t *testing.T) {
 	if len(next.Items)!=1 || next.Items[0].Sequence<=checkpoint.After {t.Fatalf("coalesced: %+v",next)}
 	checkpoint.After=next.Items[0].Sequence
 	must(t,s.Close())
-	s,err=Open(ctx,dir)
+	s,err=openTest(t,ctx,dir)
 	must(t,err)
 	defer s.Close()
 	if p:=read(checkpoint);p.Epoch!=checkpoint.Epoch||len(p.Items)!=0{t.Fatalf("reopened: %+v",p)}

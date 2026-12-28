@@ -10,10 +10,10 @@ import (
 func TestRollupLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer func() { _ = s.Close() }()
 	id := func(c string) string { return strings.Repeat(c, 32) }
@@ -120,7 +120,7 @@ func TestRollupLifecycle(t *testing.T) {
 	dst.Revision++
 	check(read(), row, defs[1].ID, 10)
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	check(read(), row, defs[1].ID, 10)
 	must(t, s.DeleteProperty(ctx, PropertyDeleteRequest{Ref: dst, PropertyID: hours}))

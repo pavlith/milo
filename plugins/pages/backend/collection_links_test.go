@@ -8,7 +8,7 @@ import (
 func TestCollectionLinkLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	source, target, foreign := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	for _, id := range []string{source, target, foreign} {
@@ -16,7 +16,7 @@ func TestCollectionLinkLifecycle(t *testing.T) {
 		must(t, err)
 	}
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	src, dst, other := Ref{ID: source, Revision: 1}, Ref{ID: target, Revision: 1}, Ref{ID: foreign, Revision: 1}
 	row, a, b, c := strings.Repeat("1", 32), strings.Repeat("2", 32), strings.Repeat("3", 32), strings.Repeat("4", 32)
@@ -70,7 +70,7 @@ func TestCollectionLinkLifecycle(t *testing.T) {
 		t.Fatalf("links: %v", got)
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	defs, err := s.ListRelations(ctx, src)

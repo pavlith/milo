@@ -27,7 +27,7 @@ func (h *Host) UseDevelopmentPackages(root string) error {
 			continue
 		}
 		dir := filepath.Join(root, entry.Name())
-		manifest, err := readPackage(dir, h.platform)
+		manifest, err := h.readPackage(dir, h.platform)
 		if err != nil {
 			return fmt.Errorf("load development package %s: %w", entry.Name(), err)
 		}

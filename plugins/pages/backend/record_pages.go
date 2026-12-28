@@ -47,7 +47,7 @@ func (s *Store) EnsureRecordPage(ctx context.Context, req EnsureRecordPageReques
 		!local.ValidID(req.DocumentID) || req.RecordRevision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		var title, page string
 		var revision, collectionRevision int
 		err := tx.QueryRowContext(ctx, `SELECT r.title,r.revision,c.revision,coalesce(p.document_id,'')

@@ -149,6 +149,7 @@ type Contributions struct {
 }
 
 type EntryPoints struct {
+	Host     string            `json:"host,omitempty"`
 	Backend  map[string]string `json:"backend,omitempty"`
 	Frontend string            `json:"frontend,omitempty"`
 }

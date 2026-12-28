@@ -7,18 +7,13 @@
     "description": "Create and organize knowledge pages, blocks, and collections.",
     "descriptionKey": "description",
     "entrypoints": {
-        "backend": {
-            "linux-amd64": "backend/linux-amd64/pages"
-        },
+        "host": "pages.v1",
         "frontend": "frontend/index.html"
     },
     "permissions": [
         "action.register",
         "action.invoke",
         "data.query",
-        "data.store.read",
-        "data.store.write",
-        "data.store.schema",
         "search.register",
         "integration.provide",
         "integration.call",

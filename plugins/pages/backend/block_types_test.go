@@ -15,7 +15,7 @@ func TestBlockKindMigrationPreservesReferencesAndSupportsNewKinds(t *testing.T) 
 	ctx, dir := t.Context(), t.TempDir()
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema)
 	must(t, err)
-	existing := &Store{DB: db}
+	existing := &Store{NativeRepository: testRepository{db}}
 	id := func(char string) string { return strings.Repeat(char, 32) }
 	page, paragraph, column, row := id("a"), id("b"), id("c"), id("d")
 	body := json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":%q}}]}}`, paragraph))
@@ -23,7 +23,7 @@ func TestBlockKindMigrationPreservesReferencesAndSupportsNewKinds(t *testing.T) 
 	must(t, existing.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: column}, Title: "Collection"}))
 	must(t, existing.SaveRecord(ctx, RecordSaveRequest{TemplateID:new(string),Ref: Ref{ID: column, Revision: 1}, RecordID: row, Title: "Record", BlockID: paragraph}))
 	must(t, existing.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	bound, err := s.RecordMetadata(ctx, row)
@@ -63,7 +63,7 @@ func TestCalloutAndDividerValidation(t *testing.T) {
 
 func TestTaskBlocksExposeCheckboxStateAndNestedContent(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	page, item, paragraph := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
@@ -145,7 +145,7 @@ func TestToggleBlocksValidateAndExtractTheirContents(t *testing.T) {
 
 func TestResourceAttachmentValidationAndRelations(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}

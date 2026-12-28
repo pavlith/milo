@@ -10,7 +10,7 @@ import (
 func TestIndexTriggerReopenPreservesCheckpoint(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	store, err := Open(ctx, dir)
+	store, err := openTest(t,ctx,dir)
 	must(t, err)
 	id, block := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	doc := SaveRequest{Ref: Ref{ID: id}, Title: "Before", Content: json.RawMessage(fmt.Sprintf(
@@ -27,7 +27,7 @@ func TestIndexTriggerReopenPreservesCheckpoint(t *testing.T) {
 	}
 	epoch, after, count := read()
 	must(t, store.Close())
-	store, err = Open(ctx, dir)
+	store, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer store.Close()
 	if e, seq, n := read(); e != epoch || seq != after || n != count {

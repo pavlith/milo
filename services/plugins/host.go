@@ -16,6 +16,7 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
+
 	"github.com/pavlith/milo/services/action"
 	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
@@ -40,6 +41,7 @@ type Services struct {
 	Tasks     *task.Service
 	Knowledge *knowledge.Service
 	Data      *data.Service
+	Linked    map[string]LinkedBackend
 }
 
 type Package struct {
@@ -133,7 +135,7 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 		return protocol.Manifest{}, "", errors.New("invalid plugin ID")
 	}
 	if dir, ok := h.developmentPackages[id]; ok {
-		m, err := readPackage(dir, h.platform)
+		m, err := h.readPackage(dir, h.platform)
 		if err == nil && m.ID != id {
 			err = errors.New("development package identity changed")
 		}
@@ -148,7 +150,7 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 		return protocol.Manifest{}, "", errors.New("invalid installed package version directory")
 	}
 	dir := filepath.Join(base, versions[0].Name())
-	m, err := readPackage(dir, currentPlatform())
+	m, err := h.readPackage(dir, currentPlatform())
 	if err == nil && (m.ID != id || m.Version != versions[0].Name()) {
 		err = errors.New("installed package identity changed")
 	}
@@ -214,7 +216,7 @@ func (h *Host) install(source string) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	m, err := readPackage(source, currentPlatform())
+	m, err := h.readPackage(source, currentPlatform())
 	if err != nil {
 		return err
 	}
@@ -240,7 +242,7 @@ func (h *Host) install(source string) error {
 	if err := copyPackage(source, dir); err != nil {
 		return err
 	}
-	copied, err := readPackage(dir, currentPlatform())
+	copied, err := h.readPackage(dir, currentPlatform())
 	if err != nil {
 		return err
 	}
@@ -334,6 +336,18 @@ func (h *Host) initialize(parent context.Context, a *session) error {
 	}
 	init := protocol.Init{APIVersion: protocol.Version, ID: a.Manifest.ID, Session: a.Session,
 		DataDir: dataDir, Permissions: a.Manifest.Permissions}
+	if a.Manifest.Entrypoints.Host != "" {
+		linked := h.services.Linked[a.Manifest.ID]
+		if linked.Backend == nil || linked.Entrypoint != a.Manifest.Entrypoints.Host {
+			return unavailable()
+		}
+		backend, err := h.newBundledBackend(a, init, Bundle{Backend: linked.Backend})
+		if err != nil {
+			return err
+		}
+		a.backend = backend
+		return nil
+	}
 	if bundled {
 		backend, err := h.newBundledBackend(a, init, bundle)
 		if err != nil {

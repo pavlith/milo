@@ -12,7 +12,7 @@ import (
 func TestCollectionSchemaLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	id := strings.Repeat("a", 32)
 	other := strings.Repeat("b", 32)
@@ -70,7 +70,7 @@ func TestCollectionSchemaLifecycle(t *testing.T) {
 		t.Fatalf("schema: %+v", got.Properties)
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	check(4, 2)
@@ -132,13 +132,13 @@ func TestCollectionSchemaLifecycle(t *testing.T) {
 func TestCollectionBoundsAndDocumentPersistence(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	id := strings.Repeat("e", 32)
 	body := `{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"ffffffffffffffffffffffffffffffff"}}]}}`
 	must(t, db.Save(ctx, SaveRequest{Ref: Ref{ID: id}, Title: "Existing", Content: json.RawMessage(body)}))
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	document, err := s.Get(ctx, id)

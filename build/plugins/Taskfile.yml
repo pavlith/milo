@@ -23,6 +23,7 @@ tasks:
 
   backend:
     desc: Build the independent Linux amd64 executable
+    if: '{{ne (default "false" .HOST_BACKEND) "true"}}'
     env:
       GOOS: linux
       GOARCH: amd64

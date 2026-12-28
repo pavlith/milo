@@ -95,7 +95,7 @@ func (s *Store) DuplicateRecord(ctx context.Context,req DuplicateRecordRequest)e
 	if !validCollectionRevision(req.Ref)||!local.ValidID(req.RecordID)||req.RecordRevision<1||
 		!validSaveHeader(Ref{ID:req.NewRecordID},title)||req.NewRecordID==req.RecordID||
 		!local.ValidID(req.NewDocumentID)||req.DocumentRevision<0{return local.Invalid()}
-	return local.Transaction(ctx,s.DB,func(tx *sql.Tx)error{
+	return s.Transaction(ctx, func(tx *sql.Tx)error{
 		if err:=bumpCollection(ctx,tx,req.Ref);err!=nil{return err}
 		var sourceDocument,raw,binding string
 		var documentRevision int

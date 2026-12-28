@@ -31,7 +31,7 @@ func writeAll(t *testing.T, s *Store, req BeginWrite, body []byte) {
 
 func TestChunkedDocumentRoundTrip(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	id, transfer := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -76,7 +76,7 @@ func TestChunkedDocumentRoundTrip(t *testing.T) {
 
 func TestTransferLimitsAndAtomicConflict(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	id, transfer := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -116,7 +116,7 @@ func TestTransferLimitsAndAtomicConflict(t *testing.T) {
 func TestTransferChecksumAndLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	id, transfer := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	body := []byte(empty)
@@ -132,7 +132,7 @@ func TestTransferChecksumAndLifecycle(t *testing.T) {
 	if err := s.Commit(ctx, TransferID{Transfer: transfer}); err == nil {
 		t.Fatal("closed activation")
 	}
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	if err := s.Commit(ctx, TransferID{Transfer: transfer}); err == nil {

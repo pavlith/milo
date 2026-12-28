@@ -300,7 +300,7 @@ func (s *Store) SaveTemplate(ctx context.Context, req TemplateSaveRequest) error
 	if !validTemplateMetadata(req) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -339,7 +339,7 @@ func (s *Store) DeleteTemplate(ctx context.Context, req TemplateRef) error {
 	if !validTemplateRef(req) || req.TemplateRevision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -352,7 +352,7 @@ func (s *Store) SetDefaultTemplate(ctx context.Context, req TemplateRef) error {
 	if !validCollectionRevision(req.Ref) || (req.TemplateID != "" && (!local.ValidID(req.TemplateID) || req.TemplateRevision < 1)) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -379,7 +379,7 @@ func (s *Store) DuplicateTemplate(ctx context.Context, req TemplateCopyRequest) 
 	if !validTemplateRef(req.TemplateRef) || req.TemplateRevision < 1 || req.NewTemplateID == req.TemplateID || !validSaveHeader(Ref{ID: req.NewTemplateID}, strings.TrimSpace(req.Title)) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -418,7 +418,7 @@ func (s *Store) SaveTemplateBody(ctx context.Context, req BeginWrite, raw json.R
 	if err != nil {
 		return err
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := checkCollectionRevision(ctx, tx, Ref{ID: req.TemplateCollection, Revision: req.CollectionRevision}); err != nil {
 			return err
 		}

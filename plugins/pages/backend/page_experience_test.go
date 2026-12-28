@@ -6,7 +6,7 @@ import (
     "testing"
 )
 func TestPageExperienceAndRecovery(t *testing.T){
-    ctx:=t.Context();dir:=t.TempDir();s,err:=Open(ctx,dir);must(t,err)
+    ctx:=t.Context();dir:=t.TempDir();s,err:=openTest(t,ctx,dir);must(t,err)
     id,folder,copyID,token:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:folder,Kind:"folder",Title:"Folder"}))
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:id,Parent:folder,Kind:"page",Title:"Page"}))
@@ -27,7 +27,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
     h:=BeginWrite{Ref:Ref{ID:id,Revision:1},Transfer:token,Title:"Draft",Recovery:true}
     must(t,s.saveRecovery(ctx,h,json.RawMessage(empty)))
     if s.saveRecovery(ctx,h,json.RawMessage(empty))==nil{t.Fatal("unconditional draft overwrite")}
-    must(t,s.Close());s,err=Open(ctx,dir);must(t,err);defer s.Close()
+    must(t,s.Close());s,err=openTest(t,ctx,dir);must(t,err);defer s.Close()
     draft,err:=s.RecoveryHeader(ctx,documentID{ID:id});must(t,err);if draft==nil||draft.Title!="Draft"||draft.Token!=token{t.Fatalf("draft: %+v",draft)}
     _,err=s.ReadRecovery(ctx,RecoveryReadRequest{RecoveryRef:draft.RecoveryRef});must(t,err)
     newer:=strings.Repeat("e",32);h.Previous=token;h.Transfer=newer;must(t,s.saveRecovery(ctx,h,json.RawMessage(empty)))
@@ -38,7 +38,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
 }
 
 func TestPageParentCandidatesAndRecoveryTransport(t *testing.T){
-    ctx:=t.Context();s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+    ctx:=t.Context();s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
     id,child,folder,token:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:id,Kind:"page",Title:"Page"}))
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:child,Parent:id,Kind:"page",Title:"Child"}))

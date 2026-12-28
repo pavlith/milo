@@ -8,17 +8,17 @@ import (
 	"strconv"
 )
 
-type recordKnowledgeReader interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
+type recordKnowledgeReader[R interface{ Scan(...any) error }] interface {
+	QueryRowContext(context.Context, string, ...any) R
 }
 
-func recordKnowledgeToken(ctx context.Context, reader recordKnowledgeReader, id string) (string, error) {
+func recordKnowledgeToken[R interface{ Scan(...any) error }](ctx context.Context, reader recordKnowledgeReader[R], id string) (string, error) {
 	_, token, err := recordKnowledgeMetadata(ctx, reader, id)
 	return token, err
 }
 
 // Pin the title, schema/cells and independently saved body to one snapshot.
-func recordKnowledgeMetadata(ctx context.Context, reader recordKnowledgeReader, id string) (string, string, error) {
+func recordKnowledgeMetadata[R interface{ Scan(...any) error }](ctx context.Context, reader recordKnowledgeReader[R], id string) (string, string, error) {
 	var title string
 	var collection, body int
 	err := reader.QueryRowContext(ctx, `SELECT r.title,c.revision,coalesce(d.revision,0)

@@ -12,7 +12,7 @@ import (
 func TestRecordKnowledgeBodyRevision(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	c, r, d := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
@@ -82,7 +82,7 @@ func TestRecordKnowledgeBodyRevision(t *testing.T) {
 	}
 	must(t, rows.Close())
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	token, err = recordKnowledgeToken(ctx, s, r)
@@ -97,7 +97,7 @@ func TestRecordKnowledgeMigration(t *testing.T) {
 	dir := t.TempDir()
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema)
 	must(t, err)
-	s := &Store{DB: db, drafts: make(map[string]*draft)}
+	s := &Store{NativeRepository: testRepository{db}, drafts: make(map[string]*draft)}
 	c, r, d := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
 	must(t, s.SaveRecord(ctx, RecordSaveRequest{TemplateID: new(string), Ref: Ref{ID: c, Revision: 1}, RecordID: r, Title: "Record"}))
@@ -105,7 +105,7 @@ func TestRecordKnowledgeMigration(t *testing.T) {
 	var before int
 	must(t, s.QueryRowContext(ctx, "SELECT sequence FROM knowledge_resource_changes WHERE resource_type='record' AND resource_id=?", r).Scan(&before))
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	var after int
@@ -122,7 +122,7 @@ func TestRecordKnowledgeMigration(t *testing.T) {
 
 func TestRecordPassagesKeepCanonicalIdentityAndApprovedBlocks(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	id := func(v string) string { return strings.Repeat(v, 32) }
@@ -181,7 +181,7 @@ func TestRecordBodyDiscoveryAfterIndexMigration(t *testing.T) {
 		schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema,
 		treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema)
 	must(t, err)
-	s := &Store{DB: db, drafts: make(map[string]*draft)}
+	s := &Store{NativeRepository: testRepository{db}, drafts: make(map[string]*draft)}
 	id := func(v string) string { return strings.Repeat(v, 32) }
 	collection, record, body := id("a"), id("b"), id("c")
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Projects"}))
@@ -191,7 +191,7 @@ func TestRecordBodyDiscoveryAfterIndexMigration(t *testing.T) {
 	must(t, s.QueryRowContext(ctx, "SELECT sequence FROM knowledge_resource_changes WHERE resource_type='document' AND resource_id=?", body).Scan(&before))
 	must(t, s.Close())
 
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	var after int

@@ -9,7 +9,7 @@ import (
 
 func TestRelationQueriesAndGraph(t *testing.T) {
     ctx:=t.Context()
-    s,err:=Open(ctx,t.TempDir())
+    s,err:=openTest(t,ctx,t.TempDir())
     must(t,err)
     defer s.Close()
     source,target,relation,second:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)

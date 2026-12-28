@@ -16,6 +16,25 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
+// LinkedBackend is supplied by the trusted host composition. An installed
+// package can select only the backend registered for its exact identity.
+type LinkedBackend struct {
+	Entrypoint string
+	Backend    func() milo.Handler
+}
+
+func (h *Host) readPackage(dir, platform string) (protocol.Manifest, error) {
+	m, err := readPackage(dir, platform)
+	if err != nil {
+		return m, err
+	}
+	linked, ok := h.services.Linked[m.ID]
+	if ok && (linked.Backend == nil || linked.Entrypoint == "") || linked.Entrypoint != m.Entrypoints.Host {
+		return m, &protocol.Error{Code: protocol.Incompatible, Message: "unsupported host plugin entrypoint"}
+	}
+	return m, nil
+}
+
 // BundleInfo describes a trusted plugin shipped with the application.
 type BundleInfo struct {
 	Description string   `json:"description"`
@@ -46,7 +65,7 @@ func newBundled(data string, services Services, changed func(), platform string,
 		c := m.Contributes
 		if bundle.Backend == nil || len(bundle.Platforms) == 0 ||
 			(strings.TrimSpace(bundle.Description) == "" && strings.TrimSpace(m.Description) == "") ||
-			len(m.Entrypoints.Backend) != 0 || m.Entrypoints.Frontend != "" ||
+			m.Entrypoints.Host != "" || len(m.Entrypoints.Backend) != 0 || m.Entrypoints.Frontend != "" ||
 			len(c.Activities)+len(c.Views)+len(c.Menus)+len(c.Panels)+len(c.StatusItems) != 0 {
 			return nil, fmt.Errorf("invalid bundled plugin or unsupported contribution: %s", m.ID)
 		}
@@ -84,7 +103,7 @@ func (h *Host) newBundledBackend(a *session, init protocol.Init, bundle Bundle) 
 		}
 	}
 	for _, item := range a.Manifest.Contributes.Actions {
-		if item.Editor == "" && handler.Actions[item.ID] == nil {
+		if item.Editor == "" && item.Dialog == "" && handler.Actions[item.ID] == nil {
 			return nil, fmt.Errorf("missing bundled action handler: %s", item.ID)
 		}
 	}

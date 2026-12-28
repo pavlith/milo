@@ -14,7 +14,7 @@ import (
 // The plugin SDK has its own storage API. Host services may only obtain a
 // native repository through the Data registry.
 func TestHostStorageBoundary(t *testing.T) {
-	for _, root := range []string{"../../core", "../../desktop", "..", "../../mobile"} {
+	for _, root := range []string{"../../core", "../../desktop", "..", "../../mobile", "../../plugins/pages/backend"} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err

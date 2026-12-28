@@ -102,7 +102,7 @@ func (s *Store) SaveRelation(ctx context.Context, req RelationSaveRequest) error
     if !validCollectionRevision(req.Ref) || !local.ValidID(req.RelationID) || req.RelationRevision<0 ||
         !local.ValidID(req.TargetCollectionID) || name=="" || !local.TextOK(name,120) || strings.ContainsFunc(name,unicode.IsControl) ||
         (req.Cardinality!="one" && req.Cardinality!="many") { return local.Invalid() }
-    return local.Transaction(ctx,s.DB,func(tx *sql.Tx) error {
+    return s.Transaction(ctx, func(tx *sql.Tx) error {
         if err:=bumpCollection(ctx,tx,req.Ref);err!=nil { return err }
         if err:=liveCollection(ctx,tx,req.TargetCollectionID);err!=nil { return err }
         var duplicate bool
@@ -144,7 +144,7 @@ func (s *Store) ListRelations(ctx context.Context, ref Ref) ([]CollectionRelatio
 }
 func (s *Store) DeleteRelation(ctx context.Context,req RelationDeleteRequest) error {
     if !validCollectionRevision(req.Ref) || !local.ValidID(req.RelationID) || req.RelationRevision<1 { return local.Invalid() }
-    return local.Transaction(ctx,s.DB,func(tx *sql.Tx) error {
+    return s.Transaction(ctx, func(tx *sql.Tx) error {
         if err:=bumpCollection(ctx,tx,req.Ref);err!=nil { return err }
         if err:=local.Changed(tx.ExecContext(ctx,`UPDATE collection_relations SET name='',name_key='',deleted=1,revision=revision+1
  WHERE collection_id=? AND id=? AND revision=? AND deleted=0`,req.ID,req.RelationID,req.RelationRevision));err!=nil { return err }
@@ -188,7 +188,7 @@ func (s *Store) SaveRelationLinks(ctx context.Context, req RelationLinksWrite) e
         if !local.ValidID(id) || id==req.RecordID || seen[id] { return local.Invalid() }
         seen[id]=true
     }
-    return local.Transaction(ctx,s.DB,func(tx *sql.Tx) error {
+    return s.Transaction(ctx, func(tx *sql.Tx) error {
         if err:=bumpCollection(ctx,tx,req.Ref);err!=nil { return err }
         relation,err:=readRelation(ctx,tx,req.ID,req.RelationID)
         if err!=nil { return err }

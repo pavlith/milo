@@ -10,7 +10,7 @@ import (
 
 func TestTypedIndexChangesAndBlockText(t *testing.T) {
  ctx:=t.Context()
- s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+ s,err:=openTest(t,ctx,t.TempDir());must(t,err);defer s.Close()
  doc,a,b:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32)
  raw:=json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"`+a+`"},"content":[{"type":"text","text":"First paragraph"}]},{"type":"paragraph","attrs":{"blockId":"`+b+`"},"content":[{"type":"text","text":"Second paragraph"}]}]}}`)
  must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:doc},Title:"Doc",Content:raw}))

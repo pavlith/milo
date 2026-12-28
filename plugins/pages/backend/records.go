@@ -156,7 +156,7 @@ func (s *Store) SaveRecord(ctx context.Context, req RecordSaveRequest) error {
 		(req.BlockID != "" && !local.ValidID(req.BlockID)) || len(req.Changes) > maxCollectionProperties {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -262,7 +262,7 @@ func (s *Store) DeleteRecord(ctx context.Context, req RecordDeleteRequest) error
 	if !validCollectionRevision(req.Ref) || !local.ValidID(req.RecordID) || req.RecordRevision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -341,11 +341,6 @@ func (s *Store) ReadCells(ctx context.Context, req CellReadRequest) (CellPage, e
 	}
 	if !exists {
 		return CellPage{}, local.Unavailable()
-	}
-	if s.bridge != nil {
-		if page, ok, err := s.dataCells(ctx, tx, req); ok || err != nil {
-			return page, err
-		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT v.property_id,v.value,p.kind FROM collection_cells v JOIN collection_properties p
  ON p.id=v.property_id AND p.collection_id=v.collection_id

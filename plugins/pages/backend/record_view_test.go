@@ -11,7 +11,7 @@ import (
 
 func TestRecordViewQuery(t *testing.T) {
     ctx := t.Context()
-    s, err := Open(ctx,t.TempDir())
+    s, err := openTest(t,ctx,t.TempDir())
     must(t,err)
     defer s.Close()
     id, score, done := strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32)
@@ -71,7 +71,7 @@ func TestRecordViewQuery(t *testing.T) {
 
 func TestSavedViewNavigationFiltersAndCrossesPages(t *testing.T) {
     ctx := t.Context()
-    store, err := Open(ctx, t.TempDir())
+    store, err := openTest(t,ctx,t.TempDir())
     must(t, err)
     defer store.Close()
     collection := Ref{ID: strings.Repeat("a", 32)}

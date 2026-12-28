@@ -144,7 +144,7 @@ func (s *Store) SaveView(ctx context.Context, req ViewSaveRequest) error {
 	if err != nil || len(raw) > maxViewConfigBytes {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -254,7 +254,7 @@ func (s *Store) DeleteView(ctx context.Context, req ViewDeleteRequest) error {
 	if !validCollectionRevision(req.Ref) || !local.ValidID(req.ViewID) || req.ViewRevision < 1 {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}

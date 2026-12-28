@@ -9,7 +9,7 @@ import (
 func TestTemplateLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	c, source, doc, template, copy, record, newdoc, property := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32), strings.Repeat("1", 32), strings.Repeat("2", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
@@ -84,7 +84,7 @@ func TestTemplateLifecycle(t *testing.T) {
 	}
 	must(t, rows.Close())
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	list, err = s.ListTemplates(ctx, Ref{ID: c, Revision: 11})
@@ -96,7 +96,7 @@ func TestTemplateLifecycle(t *testing.T) {
 
 func TestTemplateConflictsRollbackAndIsolation(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	c, a, b, record, doc := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)
@@ -137,7 +137,7 @@ func TestTemplateConflictsRollbackAndIsolation(t *testing.T) {
 	stale.TemplateRevision = 2
 	must(t, s.CreateRecordFromTemplate(ctx, stale))
 	// A block catalog failure after document insertion rolls back all new entities.
-	_, err = s.DB.ExecContext(ctx, `CREATE TRIGGER template_failure BEFORE INSERT ON record_pages BEGIN SELECT RAISE(ABORT,'injected failure'); END;`)
+	_, err = s.ExecContext(ctx, `CREATE TRIGGER template_failure BEFORE INSERT ON record_pages BEGIN SELECT RAISE(ABORT,'injected failure'); END;`)
 	must(t, err)
 	stale.Revision = 6
 	stale.RecordID = strings.Repeat("f", 32)
@@ -157,7 +157,7 @@ func TestTemplateConflictsRollbackAndIsolation(t *testing.T) {
 	if n != 0 {
 		t.Fatal("partial record after failure")
 	}
-	_, err = s.DB.ExecContext(ctx, "DROP TRIGGER template_failure")
+	_, err = s.ExecContext(ctx, "DROP TRIGGER template_failure")
 	must(t, err)
 	must(t, s.DeleteCollection(ctx, Ref{ID: c, Revision: 6}))
 	if s.CreateRecordFromTemplate(ctx, stale) == nil {
@@ -171,7 +171,7 @@ func TestTemplateConflictsRollbackAndIsolation(t *testing.T) {
 
 func TestTemplateRejectsDeletedDefaults(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	id := func(v string) string { return strings.Repeat(v, 32) }
@@ -224,7 +224,7 @@ func TestTemplateRejectsDeletedDefaults(t *testing.T) {
 
 func TestTemplateCloneRemapsInternalReferences(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	id := func(v string) string { return strings.Repeat(v, 32) }

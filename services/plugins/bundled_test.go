@@ -221,3 +221,32 @@ func TestBundledDataQuery(t *testing.T) {
 	w.Deactivate(fixture, lease.Session)
 	assertCode(w.Call(t.Context(), fixture, lease.Session, "data.query", payload), protocol.Unavailable)
 }
+
+func TestLinkedBackendActivation(t *testing.T) {
+	m := protocol.Manifest{ID: fixture, Name: "Linked", Version: "1.0.0", APIVersion: protocol.Version, Entrypoints: protocol.EntryPoints{Host: "fixture.v1", Frontend: "ui.html"}, Permissions: []string{"data.query"}}
+	h, _ := testHost(t, func(dir string, services Services) *Host {
+		services.Linked = map[string]LinkedBackend{fixture: {Entrypoint: m.Entrypoints.Host, Backend: func() milo.Handler { return milo.Handler{} }}}
+		return New(dir, services, nil)
+	})
+	foreign := m
+	foreign.ID = "fixture.foreign"
+	if err := h.install(writeFixture(t, foreign)); err == nil {
+		t.Fatal("untrusted backend accepted")
+	}
+	external := m
+	external.Entrypoints.Host = ""
+	external.Permissions = nil
+	if err := h.install(writeFixture(t, external)); err == nil {
+		t.Fatal("host backend bypassed")
+	}
+	if err := h.install(writeFixture(t, m)); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWorkbench(h)
+	token := startPlugin(t, w, m.ID)
+	if _, ok := h.find(m.ID, token).backend.(*bundledBackend); !ok {
+		t.Fatal("host backend missing")
+	}
+	w.Deactivate(m.ID, token)
+	startPlugin(t, w, m.ID)
+}

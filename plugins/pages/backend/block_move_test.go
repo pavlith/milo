@@ -12,7 +12,7 @@ import (
 
 func TestMoveBlockRetainsIdentityAndUpdatesKnowledge(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	from := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
@@ -70,7 +70,7 @@ func TestMoveBlockRetainsIdentityAndUpdatesKnowledge(t *testing.T) {
 
 func TestMoveBlockRollsBackWhenDestinationExceedsBodyLimit(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	source := Ref{ID: strings.Repeat("a", 32), Revision: 1}
@@ -108,7 +108,7 @@ func TestUndoBlockMoveRestoresOrderAndIdentity(t *testing.T) {
 	for _, sole := range []bool{false, true} {
 		t.Run(fmt.Sprint(sole), func(t *testing.T) {
 			ctx := t.Context()
-			s, err := Open(ctx, t.TempDir())
+			s, err := openTest(t,ctx,t.TempDir())
 			must(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 			source := Ref{ID: strings.Repeat("a", 32), Revision: 1}
@@ -160,7 +160,7 @@ func TestUndoBlockMoveRejectsConflictsAndRollsBack(t *testing.T) {
 	for _, scenario := range []string{"source-edit", "destination-edit", "locked", "deleted", "bad-index", "bad-path", "inline-parent", "long-path", "nonempty-replacement"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
-			s, err := Open(ctx, t.TempDir())
+			s, err := openTest(t,ctx,t.TempDir())
 			must(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 			source := Ref{ID: strings.Repeat("a", 32), Revision: 1}
@@ -245,7 +245,7 @@ func TestNestedBlockTransferUndoAndRedo(t *testing.T) {
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
 			ctx := t.Context()
-			s, err := Open(ctx, t.TempDir())
+			s, err := openTest(t,ctx,t.TempDir())
 			must(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 			a := Ref{ID: strings.Repeat("a", 32), Revision: 1}
@@ -305,7 +305,7 @@ func TestBlockMoveRejectsStructuralNodesAndInvalidListPrefix(t *testing.T) {
 	for _, structural := range []bool{false, true} {
 		t.Run(fmt.Sprint(structural), func(t *testing.T) {
 			ctx := t.Context()
-			s, err := Open(ctx, t.TempDir())
+			s, err := openTest(t,ctx,t.TempDir())
 			must(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 			a := Ref{ID: strings.Repeat("a", 32), Revision: 1}

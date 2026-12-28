@@ -9,7 +9,7 @@ import (
 
 func TestDocumentReferenceProviders(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	doc, block, collection, record := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32)
@@ -79,7 +79,7 @@ func TestDocumentReferenceProviders(t *testing.T) {
 
 func TestReferenceRecordSearchBoundedAcrossCollections(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	for group := 1; group <= 2; group++ {

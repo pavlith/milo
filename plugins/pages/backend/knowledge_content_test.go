@@ -15,7 +15,7 @@ import (
 
 func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 	ctx := t.Context()
-	store, err := Open(ctx, t.TempDir())
+	store, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer store.Close()
 
@@ -104,7 +104,7 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 
 func TestDocumentPassagesSelectPersistentBlocks(t *testing.T) {
 	ctx := t.Context()
-	store, err := Open(ctx,t.TempDir())
+	store, err := openTest(t,ctx,t.TempDir())
 	must(t,err)
 	defer store.Close()
 	doc, first, heading, body := strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)

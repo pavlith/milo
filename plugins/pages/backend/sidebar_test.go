@@ -12,7 +12,7 @@ import (
 
 func sidebarStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(t.Context(), t.TempDir())
+	s, err := openTest(t,t.Context(),t.TempDir())
 	must(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	return s
@@ -45,12 +45,12 @@ func TestSidebarV9MigrationPreservesContentAndDeterministicOrder(t *testing.T) {
 	dir := t.TempDir()
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema)
 	must(t, err)
-	old := &Store{DB: db}
+	old := &Store{NativeRepository: testRepository{db}}
 	for _, id := range []string{sidebarID(1), sidebarID(2)} {
 		must(t, old.Save(ctx, SaveRequest{Ref: Ref{ID: id}, Title: map[bool]string{true: "Zulu", false: "Alpha"}[id == sidebarID(1)], Content: json.RawMessage(empty)}))
 	}
 	must(t, old.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	if got := treeIDs(t, s, ""); !reflect.DeepEqual(got, []string{sidebarID(2), sidebarID(1)}) {

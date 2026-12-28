@@ -7,4 +7,5 @@ includes:
     flatten: true
     vars:
       PLUGIN: pages
+      HOST_BACKEND: "true"
       PLUGIN_PACKAGE_ARGS: --editor-source

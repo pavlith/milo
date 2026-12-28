@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	_ "modernc.org/sqlite"
 )
 
 const ID = "pavlith.document"
@@ -35,37 +35,29 @@ CREATE INDEX documents_title ON documents(deleted,title_key,id);
 `
 
 type Store struct {
-	bridge *dataBridge
-	*sql.DB
+	data.NativeRepository
 	mu     sync.Mutex
 	drafts map[string]*draft
 	closed bool
 }
 
 func (s *Store) Close() error {
-	if s.bridge != nil { s.bridge.cancel(); <-s.bridge.done }
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
 	clear(s.drafts)
-	return s.DB.Close()
+	return nil
 }
 
-func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema, sidebarSchema, dataBridgeSchema, updateDataQueueTriggers)
-	if err != nil {
-		return nil, err
-	}
+func Open(ctx context.Context, repo data.NativeRepository) (*Store, error) {
 	var missingBlocks bool
-	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM documents WHERE deleted=0 AND blocks_indexed=0)").Scan(&missingBlocks); err != nil {
-		_ = db.Close()
+	if err := repo.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM documents WHERE deleted=0 AND blocks_indexed=0)").Scan(&missingBlocks); err != nil {
 		return nil, err
 	}
 	if missingBlocks {
-		_ = db.Close()
 		return nil, &protocol.Error{Code: protocol.Incompatible, Message: "unsupported document profile with unindexed blocks"}
 	}
-	return &Store{DB: db, drafts: make(map[string]*draft)}, nil
+	return &Store{NativeRepository: repo, drafts: make(map[string]*draft)}, nil
 }
 
 type Ref struct {
@@ -157,7 +149,7 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 		return err
 	}
 	now := time.Now().UnixMilli()
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		var err error
 		if request.Revision == 0 {
 			err = insertDocument(ctx, tx, request.ID, title, body)

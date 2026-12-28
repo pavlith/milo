@@ -17,7 +17,7 @@ func (s *Store) CreateTemplateFromRecord(ctx context.Context, req RecordTemplate
 	if !validCollectionRevision(req.Ref) || !local.ValidID(req.RecordID) || req.RecordRevision < 1 || req.DocumentRevision < 0 || !validSaveHeader(Ref{ID: req.TemplateID}, strings.TrimSpace(req.Title)) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -200,7 +200,7 @@ func (s *Store) CreateRecordFromTemplate(ctx context.Context, req InstantiateTem
 	if !validTemplateRef(req.TemplateRef) || req.TemplateRevision < 1 || !validSaveHeader(Ref{ID: req.RecordID}, strings.TrimSpace(req.Title)) || !local.ValidID(req.DocumentID) || len(req.Changes) > maxCollectionProperties {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
@@ -227,7 +227,7 @@ func (s *Store) CopyTemplateRecovery(ctx context.Context, req TemplateRecoveryCo
 	if !validTemplateRef(req.TemplateRef) || req.TemplateRevision < 0 || !local.ValidID(req.Token) || req.NewTemplateID == req.TemplateID || !validSaveHeader(Ref{ID: req.NewTemplateID}, strings.TrimSpace(req.Title)) {
 		return local.Invalid()
 	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	return s.Transaction(ctx, func(tx *sql.Tx) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}

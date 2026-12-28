@@ -21,7 +21,7 @@ func must(t *testing.T, err error) {
 func TestStoreRevisionPersistenceAndDeletion(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	id := strings.Repeat("a", 32)
 	content := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"content":[{"type":"text","text":"private body"}]}]}}`)
@@ -44,7 +44,7 @@ func TestStoreRevisionPersistenceAndDeletion(t *testing.T) {
 		t.Fatal("stale delete accepted")
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	got, err = s.Get(ctx, id)
@@ -90,7 +90,7 @@ func TestStoreRevisionPersistenceAndDeletion(t *testing.T) {
 
 func TestListMetadataPagination(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	for i := 1; i <= pageSize+2; i++ {

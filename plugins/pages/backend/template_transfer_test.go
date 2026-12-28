@@ -14,7 +14,7 @@ import (
 
 func TestTemplateTransferRecoveryAndKnowledgeIsolation(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	c, id := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -97,7 +97,7 @@ func TestTemplateTransferRecoveryAndKnowledgeIsolation(t *testing.T) {
 
 func TestConcurrentTemplateCreation(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	c := strings.Repeat("a", 32)
@@ -134,7 +134,7 @@ func TestConcurrentTemplateCreation(t *testing.T) {
 
 func TestTemplateMetadataTransferAndConflictCopy(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	c, id := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -185,7 +185,7 @@ func TestTemplateMetadataTransferAndConflictCopy(t *testing.T) {
 
 func TestDeletedTemplateRecoveryRemainsSalvageable(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx, t.TempDir())
+	s, err := openTest(t,ctx,t.TempDir())
 	must(t, err)
 	defer s.Close()
 	c, id, copy, token := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32)

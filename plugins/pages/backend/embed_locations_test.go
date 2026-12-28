@@ -10,7 +10,7 @@ import (
 func TestEmbedLocationLifecycle(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	collection, other, view, doc, first, second := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Projects"}))
@@ -65,7 +65,7 @@ func TestEmbedLocationLifecycle(t *testing.T) {
 		t.Fatalf("location: %+v", current)
 	}
 	must(t, s.Close())
-	s, err = Open(ctx, dir)
+	s, err = openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	if len(read(other)) != 1 {
@@ -80,7 +80,7 @@ func TestEmbedLocationLifecycle(t *testing.T) {
 func TestEmbedLocationsPaginationAfterReopen(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := Open(ctx, dir)
+	db, err := openTest(t,ctx,dir)
 	must(t, err)
 	collection, doc := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	_, err = db.ExecContext(ctx, "INSERT INTO collections(id,title,title_key,revision,created,updated) VALUES(?,?,?,1,1,1)", collection, "Projects", "projects")
@@ -97,7 +97,7 @@ func TestEmbedLocationsPaginationAfterReopen(t *testing.T) {
 		must(t, err)
 	}
 	must(t, db.Close())
-	s, err := Open(ctx, dir)
+	s, err := openTest(t,ctx,dir)
 	must(t, err)
 	defer s.Close()
 	stored, err := s.Get(ctx, doc)
