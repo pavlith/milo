@@ -31,6 +31,15 @@
     let deleting = $state.raw<Group>();
     let removing = $state(false);
     let confirm: ConfirmDialog;
+    let releaseDialog: (() => void) | undefined;
+    function dialogOpenChange(open: boolean) {
+        if (open) releaseDialog ??= bridge.holdEviction();
+        else {
+            releaseDialog?.();
+            releaseDialog = undefined;
+            deleting = undefined;
+        }
+    }
     let groupRequest: AbortController | undefined;
     const navigationRequest = latestRequest();
     const groupList = $props.id();
@@ -124,13 +133,12 @@
             sidebar.restore(scroller);
         });
         const stopEviction = bridge.onPrepareEviction(() => {
-            // Conservatively retain a surface after a confirmation was opened.
-            if (deleting || removing || loadState !== "ready") return false;
+            if (releaseDialog || removing || loadState !== "ready") return false;
             sidebar.save({ selected: lastSection, expanded: expanded ? ["groups"] : [] });
             return sidebar.flush();
         });
         const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
-        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stopEviction(); stop(); };
+        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stopEviction(); releaseDialog?.(); stop(); };
     });
 </script>
 
@@ -167,4 +175,4 @@
 </PrimarySidebar>
 <ConfirmDialog bind:this={confirm} title={t("deleteGroup")} description={deleting && t("confirmNamedGroup", deleting.name)}
     confirmLabel={t("deleteGroup")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
-    confirm={remove} destructive fallback={groupTrigger} />
+    confirm={remove} destructive fallback={groupTrigger} onOpenChange={dialogOpenChange} />
