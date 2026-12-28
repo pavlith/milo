@@ -89,7 +89,8 @@
         const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
         let lastVisible: boolean | undefined;
-        const isVisible = () => !!frame && !document.hidden && frame.getClientRects().length > 0 && !frame.closest("[inert]");
+        const isActiveSurface = () => !!frame && frame.getClientRects().length > 0 && !frame.closest("[inert]");
+        const isVisible = () => !document.hidden && isActiveSurface();
         const publishVisibility = () => {
             if (!port || lifetime.signal.aborted) return;
             const visible = isVisible();
@@ -98,6 +99,7 @@
             port.postMessage({ type: "milo.surface.visibility", visible });
         };
         const visibilityObserver = new ResizeObserver(publishVisibility);
+        const visibilityAttributes = new MutationObserver(publishVisibility);
         document.addEventListener("visibilitychange", publishVisibility);
         let stopAnchor: (() => void) | undefined;
         let detachRefresh: (() => void) | undefined;
@@ -111,7 +113,7 @@
         let pendingEviction: { id: number; finish: (allowed: boolean) => void } | undefined;
         const detachEvictionPreparation = attachEvictionPreparation?.((signal) => {
             if (!port || signal.aborted || lifetime.signal.aborted || pendingEviction ||
-                !evictionAllowed || inflight.size || finishRefresh || isVisible()) return Promise.resolve(false);
+                !evictionAllowed || inflight.size || finishRefresh || isActiveSurface()) return Promise.resolve(false);
             return new Promise<boolean>((resolve) => {
                 const id = ++evictionID;
                 const cancel = () => {
@@ -123,7 +125,7 @@
                     if (pendingEviction?.id !== id) return;
                     pendingEviction = undefined;
                     const ready = allowed && !signal.aborted && !lifetime.signal.aborted &&
-                        evictionAllowed && inflight.size === 0 && !finishRefresh && !isVisible();
+                        evictionAllowed && inflight.size === 0 && !finishRefresh && !isActiveSurface();
                     if (!ready) {
                         signal.removeEventListener("abort", abort);
                         cancel();
@@ -204,6 +206,8 @@
                 return;
             port = event.ports[0];
             visibilityObserver.observe(frame);
+            for (let ancestor: HTMLElement | null = frame; ancestor; ancestor = ancestor.parentElement)
+                visibilityAttributes.observe(ancestor, { attributes: true, attributeFilter: ["inert", "hidden", "style", "class"] });
             lastVisible = isVisible();
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
@@ -412,6 +416,7 @@
             detachRefresh = undefined;
             observer.disconnect();
             visibilityObserver.disconnect();
+            visibilityAttributes.disconnect();
             document.removeEventListener("visibilitychange", publishVisibility);
             unsubscribe();
             window.removeEventListener("message", connect);
