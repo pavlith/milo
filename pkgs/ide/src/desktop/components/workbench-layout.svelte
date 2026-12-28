@@ -126,6 +126,7 @@
             }));
             for (const id of planSurfaceEvictions(cached, now)) {
                 const candidate = cached.find((entry) => entry.id === id);
+                if (lifetime.signal.aborted) return;
                 if (!candidate || !canEvict(candidate)) continue;
                 const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(2000)]);
                 const preparations = candidate.views.flatMap((view) =>
@@ -141,11 +142,14 @@
                 if (!ready || signal.aborted || !canEvict(candidate) || untrack(() => activity && activityKey(activity) === id)) continue;
                 next.delete(id);
                 lastUsed.delete(id);
+                // Commit each successful eviction before awaiting another surface.
+                const retained = new Set(untrack(() => visitedPrimary));
+                retained.delete(id);
+                visitedPrimary = retained;
+                await tick();
+                if (lifetime.signal.aborted) return;
             }
             if (lifetime.signal.aborted) return;
-            const retained = untrack(() => visitedPrimary);
-            if (next.size !== retained.size || [...next].some((key) => !retained.has(key)))
-                visitedPrimary = next;
             const deadlines = cached.filter((entry) => next.has(entry.id) && !entry.active && entry.recreatable)
                 .map((entry) => entry.lastUsedAt + defaultSurfaceCachePolicy.idleTimeoutMs);
             if (deadlines.length) timer = setTimeout(prune, Math.max(30_000, Math.min(...deadlines) - now));
