@@ -75,6 +75,21 @@
     let activity = $derived(selectedActivity(activities, selection));
     const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
     const primaryViews = $derived(activity ? (sidebars.primary.get(activity.id) ?? []) : []);
+    // Keep visited primary containers in their original DOM position. Moving an
+    // iframe to another parent would reload its sandboxed document.
+    const activityKey = (entry: Activity) => JSON.stringify([entry.owner, entry.id]);
+    let visitedPrimary = $state.raw<ReadonlySet<string>>(new Set());
+    const primaryContainers = $derived(activities.filter((entry) =>
+        sidebars.primary.has(entry.id) &&
+        (visitedPrimary.has(activityKey(entry)) || (activity && activityKey(activity) === activityKey(entry)))
+    ));
+    $effect(() => {
+        const available = new Set(activities.filter((entry) => sidebars.primary.has(entry.id)).map(activityKey));
+        const next = new Set([...visitedPrimary].filter((key) => available.has(key)));
+        if (activity && available.has(activityKey(activity))) next.add(activityKey(activity));
+        if (next.size !== visitedPrimary.size || [...next].some((key) => !visitedPrimary.has(key)))
+            visitedPrimary = next;
+    });
     const secondaryViews = $derived(sidebars.secondary);
     const secondaryContent = $derived(secondaryPresentation(activities, secondaryViews, viewState));
 
@@ -300,24 +315,27 @@
 {#snippet renderRegion(id: string)}
     {#if id === 'primary-sidebar'}
         <div data-region="primary" class="bg-sidebar h-full min-h-0 overflow-hidden">
-            {#if activity && primaryHasContent}
-                <SidebarPart
-                    container={{
-                        id: activity.id,
-                        location: 'primary',
-                        title: activity.title,
-                        owner: activity.owner,
-                        actions: activity.actions,
-                        views: primaryViews,
-                    }}
-                    open={primaryOpen}
-                    activeTab={selectedTab}
-                    state={viewState}
-                    moves={sidebars.moves}
-                    updateState={updateViewState}
-                    {relocate}
-                />
-            {/if}
+            {#each primaryContainers as entry (activityKey(entry))}
+                {@const active = !!activity && activityKey(activity) === activityKey(entry)}
+                <div class="h-full min-h-0 overflow-hidden" style:display={active ? undefined : 'none'} inert={!active || !primaryOpen} aria-hidden={!active || !primaryOpen}>
+                    <SidebarPart
+                        container={{
+                            id: entry.id,
+                            location: 'primary',
+                            title: entry.title,
+                            owner: entry.owner,
+                            actions: entry.actions,
+                            views: sidebars.primary.get(entry.id) ?? [],
+                        }}
+                        open={active && primaryOpen}
+                        activeTab={selectedTab}
+                        state={viewState}
+                        moves={sidebars.moves}
+                        updateState={updateViewState}
+                        {relocate}
+                    />
+                </div>
+            {/each}
         </div>
     {:else if id === 'secondary-sidebar'}
         <div data-region="secondary" class="bg-sidebar h-full min-h-0 overflow-hidden">
