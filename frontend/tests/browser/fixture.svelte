@@ -1,4 +1,5 @@
 <script>
+    import { DataExplorer } from "@milo-platform/view/data";
     import { writable } from "svelte/store";
     import { createWorkbenchRuntime } from "@pavlith/ide/runtime";
     import { provideActions } from "@pavlith/ide/runtime/actions/context";
@@ -97,9 +98,36 @@
             }),
         });
     }
+    const explorerSchema = {
+        collection: { id: "events", name: "Events", revision: 1 },
+        fields: [{ id: "title", name: "Title", kind: "text" }, { id: "date", name: "Date", kind: "date" }],
+    };
+    const explorerRecords = [{ id: "launch", revision: 1, values: { title: "Launch", date: "2026-03-16" } }];
+    const explorerClient = {
+        getSchema: async () => explorerSchema,
+        listViews: async () => ({ views: [] }),
+        getIndexes: async () => ({ indexes: [] }),
+        listComputed: async () => [],
+        listChanges: async () => ({ items: [] }),
+        readComputed: async () => [],
+        listRecordRelations: async () => ({ items: [] }),
+        listBacklinks: async () => ({ items: [] }),
+        queryRecords: async ({ query }) => {
+            window.explorerQuery = query;
+            const start = query.filter?.children?.find(item => item.op === "gte" && item.fieldId === "date")?.value;
+            const end = query.filter?.children?.find(item => item.op === "lt" && item.fieldId === "date")?.value;
+            const items = explorerRecords.filter(record => !start || (start <= record.values.date && record.values.date < end));
+            return { items, total: items.length };
+        },
+    };
+
 </script>
 
+{#if params.has("data")}
+    <DataExplorer client={explorerClient} collectionId="events" />
+{:else}
 <button onclick={() => navigation.openCategory("appearance")}>Open</button>
 <button data-command-center onclick={() => { query = ""; open = true; }}>Search</button>
 <CommandCenter bind:open bind:query {runtime} providerScope="settings" />
 <SettingsDialog {...navigation} {pages} {index} />
+{/if}
